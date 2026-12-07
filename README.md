@@ -2,7 +2,7 @@
 
 A Premiere Pro panel that cuts long multi-mic shows (podcasts, streams, interviews) in seconds: it removes silences and filler words, switches cameras to whoever is talking, and makes per-speaker captions, without razoring your timeline clip by clip.
 
-[![Support on Ko-fi](https://img.shields.io/badge/Support%20on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/KOFI_NAME)
+[![Support on Ko-fi](https://img.shields.io/badge/Support%20on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/martin8041)
 
 ![MultiCut Pro panel tabs: Silence, Cameras, Fillers, Captions](docs/img/hero.png)
 
@@ -75,7 +75,7 @@ The offline suite runs the XML engine over recorded Premiere sequences in `test/
 
 ## Support the project
 
-MultiCut Pro is free and open source. If it saves you editing time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/KOFI_NAME).
+MultiCut Pro is free and open source. If it saves you editing time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/martin8041).
 
 ## Licence
 
