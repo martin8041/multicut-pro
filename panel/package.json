@@ -1,0 +1,9 @@
+{
+  "name": "multicut-pro-panel",
+  "private": true,
+  "scripts": {
+    "build": "node build/build.js",
+    "test": "python test/run_all.py --offline"
+  },
+  "devDependencies": { "esbuild": "^0.28.1" }
+}

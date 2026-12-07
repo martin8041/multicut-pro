@@ -1,0 +1,10 @@
+{
+  "name": "multicut-cloud",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --port 8787",
+    "db:local": "wrangler d1 execute multicut --local --file schema.sql"
+  },
+  "devDependencies": { "wrangler": "^4.144.0" }
+}

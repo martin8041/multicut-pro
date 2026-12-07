@@ -1,0 +1,28 @@
+name = "multicut-api"
+main = "src/index.js"
+compatibility_date = "2026-09-01"
+
+# requeue silent jobs, expire lost uploads, purge old results
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "multicut"
+database_id = "00000000-0000-0000-0000-000000000000"   # set after: wrangler d1 create multicut
+
+[[r2_buckets]]
+binding = "AUDIO"
+bucket_name = "multicut-audio"
+
+[vars]
+# Lemon Squeezy store id -> allowed product ids, and variant id -> plan (src/plans.js)
+PLAN_PRODUCTS = "{}"
+PLAN_VARIANTS = "{}"
+# newest panel release (the panel shows "X is available")
+LATEST_VERSION = "3.1.0"
+LATEST_URL = "https://multicut.pro/download"
+LATEST_NOTES = ""
+
+# Secrets (wrangler secret put ...): WORKER_TOKEN, ADMIN_TOKEN
+# Local dev: put them in .dev.vars

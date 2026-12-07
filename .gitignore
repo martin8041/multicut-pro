@@ -1,0 +1,15 @@
+node_modules/
+__pycache__/
+*.pyc
+panel/dist/
+panel/build/bin/
+panel/build/cert/
+panel/.debug
+panel/.claude/
+panel/test/fixtures/xmeml/results/_out/
+*.before-*
+*.haiku-bak
+cloud/.dev.vars
+cloud/.wrangler/
+cloud/worker/worker.cmd
+cloud/worker/logs/

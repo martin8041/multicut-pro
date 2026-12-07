@@ -1,0 +1,5 @@
+when,label,seconds,ram_start_gb,ram_peak_gb,avg_cpu_cores
+2026-10-03T23:03:03,MultiCut silence (warm cache),29.0,,,
+2026-10-03T23:04:16,MultiCut silence (cold),26.7,18.0,22.6,
+2026-10-03T23:05:34,MultiCut fillers incl. transcription (cold),48.6,21.9,22.7,
+2026-10-03T23:06:23,MultiCut silence + multicam + nest,22.7,22.7,25.0,

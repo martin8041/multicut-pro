@@ -1,0 +1,31 @@
+{
+  "manifestVersion": 5,
+  "id": "com.multicutpro.bridge",
+  "name": "MultiCut Bridge",
+  "version": "1.0.0",
+  "main": "index.html",
+  "host": {
+    "app": "premierepro",
+    "minVersion": "25.0"
+  },
+  "entrypoints": [
+    {
+      "type": "panel",
+      "id": "bridgePanel",
+      "label": {
+        "default": "MultiCut Bridge"
+      },
+      "minimumSize": {
+        "width": 200,
+        "height": 60
+      },
+      "preferredDockedSize": {
+        "width": 260,
+        "height": 90
+      }
+    }
+  ],
+  "requiredPermissions": {
+    "localFileSystem": "fullAccess"
+  }
+}

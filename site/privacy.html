@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MultiCut Pro Privacy</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="./">MultiCut Pro</a><nav><a href="./#pricing">Pricing</a><a href="terms.html">Terms</a></nav></div></header>
+<main class="wrap doc">
+  <h1>Privacy</h1>
+  <p class="fine">Last updated: [date of publishing]</p>
+  <div class="draft">Draft written to match what the software actually does (MultiCut Pro 3.1). Have it reviewed before publishing; it isn't legal advice. Fill in the [bracketed] parts.</div>
+
+  <p>Short version: your video and audio stay on your computer unless you choose cloud transcription. We don't sell data, run ads or use trackers.</p>
+
+  <h2>On your computer</h2>
+  <p>MultiCut Pro analyses and transcribes on your PC. Settings, transcripts, speech models and an audio cache are stored in your user folder (<code>%APPDATA%\MultiCutPro</code> and the panel's cache). Nothing from your projects leaves your PC except in the cases below.</p>
+
+  <h2>Your license</h2>
+  <p>Purchases are handled by [Lemon Squeezy], our merchant of record, which processes your payment and billing details under its own privacy policy. We never see your card. When you enter your license key, the panel checks it with our server, which stores only a one-way hash of the key, your plan and its status, and a random ID per computer (not your computer's name). The panel re-checks about once a day while it's open.</p>
+
+  <h2>Cloud transcription (only if you use it)</h2>
+  <p>If you pick MultiCut Cloud, the panel compresses the audio of the tracks being transcribed and uploads it to our server, where it's transcribed on our own hardware. <strong>The audio is deleted as soon as the job finishes, fails or is cancelled.</strong> The transcript is kept for up to 7 days so the panel can collect it, then deleted. We record the length of each job to count it against your plan.</p>
+
+  <h2>Problem reports (only when you send one)</h2>
+  <p>“Report a problem” sends what's needed to reproduce the issue: the structure of the open sequence (Premiere's XML export: clip names, timings, effects settings, but no video or audio), the panel's log and settings, the last run's cut list, and per-track loudness levels at 25 ms steps, from which speech can't be recovered. The transcript is included only if you tick the box. Folder names and your Windows user name are removed before sending, and you can hide file names too. <em>Preview</em> shows the exact file before you send it. Reports aren't linked to your license. If you add an email address, we use it only to reply. Reports are deleted after 90 days.</p>
+
+  <h2>Usage statistics (only if you agree)</h2>
+  <p>The panel asks once. If you say yes, it sends:</p>
+  <ul>
+    <li>which options your runs used: values of menus, checkboxes and sliders (never anything you type)</li>
+    <li>rough context: length bucket, number of tracks, frame rate, which speech engine</li>
+    <li>whether a cut was undone right away</li>
+    <li>how many suggested filler words were unticked</li>
+  </ul>
+  <p>It doesn't send file or sequence names, text, project content or anything linked to your license. A random ID ties one installation's events together so heavy users don't count many times. We use this only to choose better defaults. You can turn it off in Settings → Privacy, which also deletes anything not yet sent.</p>
+
+  <h2>Our server</h2>
+  <p>The service runs on [Cloudflare] (storage and API). To stop abuse, the public endpoints count requests per day using a hash of your IP address that changes daily; the IP itself isn't stored. Update checks send nothing but the request.</p>
+  <p>The speech model, the optional NVIDIA engine and (if your PC has none) FFmpeg are downloaded once from their publishers’ hosts ([Hugging Face and GitHub]). Like any download, those hosts see your IP address; nothing about you or your projects is sent.</p>
+
+  <h2>Your choices</h2>
+  <p>You can use MultiCut Pro without any of the optional features above. To have your license record, reports or statistics deleted, email [support@multicut.pro]. Residents of the EU/UK and some US states have additional rights (access, deletion, objection); we honour them for everyone.</p>
+
+  <h2>Contact</h2>
+  <p>[Legal name / business name], [address], [support@multicut.pro]</p>
+</main>
+<footer><div class="wrap"><a href="./">Home</a><a href="terms.html">Terms &amp; refunds</a></div></footer>
+</body>
+</html>

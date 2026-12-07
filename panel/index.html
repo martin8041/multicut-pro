@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MultiCut Pro</title>
+<link rel="stylesheet" href="./css/panel.css">
+<script src="./CSInterface.js"></script>
+</head>
+<body>
+
+<div class="panel">
+
+  <!-- Header -->
+  <header class="panel-header">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 14 14" fill="none"><rect x="1" y="4" width="3" height="7" rx="1" fill="currentColor"/><rect x="5.5" y="1" width="3" height="10" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="8" rx="1" fill="currentColor"/></svg>
+      </div>
+      <span class="brand-name">MultiCut Pro</span>
+      <span class="seq-chip" id="seq-chip" title="Active sequence">no sequence</span>
+      <button class="icon-btn" id="btn-refresh" title="Reload tracks from the active sequence"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg></button>
+      <div class="mode-switch" title="Simple shows the settings most people use; Advanced shows everything"><button id="mode-simple">Simple</button><button id="mode-advanced">Advanced</button></div>
+    </div>
+
+    <nav class="tabs">
+      <div class="tab active" data-tab="workflow" title="Run several tools in one go">Workflow</div>
+      <div class="tab" data-tab="silence" title="Cut dead air">Silence</div>
+      <div class="tab" data-tab="multicam" title="Switch cameras to whoever is talking">Cameras</div>
+      <div class="tab" data-tab="fillers" title="Cut um, uh, &quot;you know&quot;, stutters">Fillers</div>
+      <div class="tab" data-tab="captions" title="Make a caption track">Captions</div>
+      <div class="tab" data-tab="retake" title="Redo a line in the speaker's own voice">Retake</div>
+      <div class="tab tab-icon" data-tab="settings" title="Settings"><svg viewBox="0 0 16 16"><path fill="currentColor" fill-rule="evenodd" d="M9.2 1l.4 1.8c.4.1.8.3 1.2.5l1.6-1 1.4 1.4-1 1.6c.2.4.4.8.5 1.2L15 6.8v2l-1.7.4c-.1.4-.3.8-.5 1.2l1 1.6-1.4 1.4-1.6-1c-.4.2-.8.4-1.2.5L9.2 15h-2l-.4-1.8c-.4-.1-.8-.3-1.2-.5l-1.6 1-1.4-1.4 1-1.6c-.2-.4-.4-.8-.5-1.2L1.4 8.8v-2l1.7-.4c.1-.4.3-.8.5-1.2l-1-1.6L4 2.2l1.6 1c.4-.2.8-.4 1.2-.5L7.2 1h2zM8.2 5.4a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/></svg></div>
+    </nav>
+  </header>
+
+  <main class="panel-body">
+
+    <!-- ═══════════ WORKFLOW ═══════════ -->
+    <section class="tab-panel active" id="tab-workflow">
+      <div class="tab-top">
+        <div class="tab-intro">Runs several tools in one go, in this order. Tick the steps you want — each step uses the settings on its own tab. <span class="tab-intro-action">Run workflow</span> makes one cut copy with everything applied.</div>
+      </div>
+      <div class="section">
+        <div class="section-header"><span class="section-title">Steps</span></div>
+        <div class="wf-steps">
+          <label class="wf-step"><input type="checkbox" class="wf-toggle" data-wf="silence"><span class="wf-num">1</span><span class="wf-name">Cut silences</span><a class="wf-go" data-goto="silence" title="Open the Silence settings">Settings</a></label>
+          <label class="wf-step"><input type="checkbox" class="wf-toggle" data-wf="multicam"><span class="wf-num">2</span><span class="wf-name">Switch cameras</span><a class="wf-go" data-goto="multicam" title="Open the Cameras settings">Settings</a></label>
+          <label class="wf-step"><input type="checkbox" class="wf-toggle" data-wf="zoom"><span class="wf-num">3</span><span class="wf-name">Punch-in zooms</span><a class="wf-go" data-goto="silence" title="Zoom settings are on the Silence tab">Settings</a></label>
+          <label class="wf-step"><input type="checkbox" class="wf-toggle" data-wf="nest"><span class="wf-num">4</span><span class="wf-name">Nest each track</span><span class="wf-sub">one nest per track</span></label>
+          <label class="wf-step"><input type="checkbox" class="wf-toggle" data-wf="fillers"><span class="wf-num">5</span><span class="wf-name">Cut fillers</span><a class="wf-go" data-goto="fillers" title="Open the Fillers settings">Settings</a></label>
+          <label class="wf-step"><input type="checkbox" class="wf-toggle" data-wf="captions"><span class="wf-num">6</span><span class="wf-name">Make captions</span><a class="wf-go" data-goto="captions" title="Open the Captions settings">Settings</a></label>
+        </div>
+        <p class="hint" id="wf-summary"></p>
+      </div>
+      <div class="section">
+        <div class="section-header"><span class="section-title">Saved workflows</span></div>
+        <p class="hint">A saved workflow stores the ticked steps and every tab’s settings.</p>
+    <div class="preset-bar">
+      <select id="preset-select" title="Saved workflows: the ticked steps plus every tab’s settings"><option value="">— Saved workflows —</option></select>
+      <button class="icon-btn" id="btn-save-preset" title="Save the ticked steps and every tab’s settings as a workflow">Save</button>
+      <button class="icon-btn" id="btn-del-preset" title="Delete selected preset">Delete</button>
+    </div>
+    <div class="preset-bar" id="preset-name-row" style="display:none">
+      <input type="text" id="preset-name" placeholder="Workflow name">
+      <button class="btn btn-primary btn-sm" id="btn-preset-ok">Save</button>
+      <button class="btn btn-ghost btn-sm" id="btn-preset-cancel">Cancel</button>
+    </div>
+
+      </div>
+      <div class="section">
+        <div class="section-header"><span class="section-title">Check this cut</span><button class="btn btn-ghost btn-xs" id="btn-check-cut" title="Compares the open sequence with the original it was cut from">Check</button></div>
+        <p class="hint">Compares the open sequence with the original it was cut from: do all tracks still show the same moment (sync), and does the content run in order? Finds pasted or duplicated blocks and removes them on a copy, and places where real speech was cut (needs a transcript of the original) and puts it back on a copy. Sections you moved on purpose are listed, not changed.</p>
+        <div class="field-row"><span class="field-label">Original</span><select id="ck-src"><option value="">Find automatically</option></select></div>
+        <div id="ck-results"></div>
+      </div>
+      <div class="tab-log-wrap"><div class="tab-log-title">Workflow log</div><div class="tab-log" data-scope="workflow"></div></div>
+    </section>
+
+    <!-- ═══════════ MULTICAM ═══════════ -->
+    <section class="tab-panel" id="tab-multicam">
+      <div class="tab-top">
+        <div class="tab-intro">Puts the camera of whoever is talking on screen, using each person’s microphone. Below, mark which mic belongs to which person and which camera shows them. <span class="tab-intro-action">Switch cameras</span> runs just this on the open sequence and makes a cut copy — your original stays untouched.</div>
+        <label class="check" title="Each track of the cut copy becomes one nest (like Right-click → Nest per track) — easier to edit with hundreds of cuts."><input type="checkbox" id="mc-nest"> Nest each track afterwards</label>
+        <div class="field-row adv" title="When the open sequence is a nested one MultiCut built. Outer cuts slice the nests where they are: each cut is a normal edit you can undo or trim, but every slice costs Premiere RAM while playing. Inside the nests rebuilds from the flat source with the cuts made inside the nests (using this tab's current settings): playback stays light; the previous version is kept. On a flat timeline it cuts and then nests each track, so the cuts end up inside the nests.">
+          <span class="field-label">On nested timelines</span>
+          <select id="mc-where">
+            <option value="outer">Outer cuts (easy to undo/trim)</option>
+            <option value="inside">Inside the nests (light playback)</option>
+          </select>
+        </div>
+        <div class="tab-preset" data-scope="multicam"></div>
+      </div>
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">Speakers (mic tracks)</span>
+          <span class="section-badge badge-blue" id="mic-count">0</span>
+        </div>
+        <p class="hint">Tick every audio track that is one person's microphone.</p>
+        <div id="mic-list"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">Cameras (video tracks)</span>
+          <span class="section-badge badge-amber" id="cam-count">0</span>
+        </div>
+        <p class="hint">Click speaker chips to say who each camera shows. A speaker on several cameras rotates between them. Mark one camera <b>WIDE</b> for crosstalk. <b>Frequency</b> sets how often a camera is picked for forced cutaways.</p>
+        <div id="cam-list"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">Detection</span>
+          <button class="btn btn-ghost btn-xs adv" id="btn-mc-defaults">Defaults</button>
+        </div>
+        <div class="freq-display adv"><canvas id="freqCanvas" height="48"></canvas></div>
+        <div class="freq-labels adv"><span>20</span><span>80</span><span>300</span><span>1k</span><span>4k</span><span>8k</span></div>
+        <div class="slider adv" data-id="mc-hp"      data-label="High-pass filter"   data-min="20"   data-max="500" data-step="5"    data-val="100"  data-fmt="hz" data-cls="blue"></div>
+        <div class="slider adv" data-id="mc-lp"      data-label="Low-pass filter"    data-min="1000" data-max="7900" data-step="100" data-val="6000" data-fmt="hz" data-cls="blue"></div>
+        <div class="slider" data-id="mc-thresh"  data-label="Speech threshold"   data-min="-72"  data-max="-10" data-step="1"    data-val="-45"  data-fmt="db"></div>
+        <div class="slider adv" data-id="mc-margin"  data-label="Dominance margin"   data-min="0"    data-max="15"  data-step="0.5"  data-val="4"    data-fmt="db1" data-tip="How much louder a mic must be than the others to win. Raise it if bleed causes wrong cuts."></div>
+        <div class="slider adv" data-id="mc-react"   data-label="Ignore small"       data-min="0.1"  data-max="3"   data-step="0.05" data-val="1.0"  data-fmt="s2" data-cls="green" data-tip="Talking shorter than this doesn't trigger a cut (reaction time)."></div>
+        <div class="slider adv" data-id="mc-smooth"  data-label="Smoothing"          data-min="0"    data-max="5"   data-step="0.1"  data-val="1.5"  data-fmt="s1off" data-cls="green" data-tip="Averages each mic's loudness over this window so brief pauses and bleed spikes don't flip the camera."></div>
+        <div class="slider adv" data-id="mc-holdoff" data-label="Hold-off after cut" data-min="0"    data-max="5"   data-step="0.1"  data-val="1.0"  data-fmt="s1" data-cls="green"></div>
+        <div class="slider" data-id="mc-minshot" data-label="Min cut"            data-min="0"  data-max="10"  data-step="0.1"  data-val="2.5"  data-fmt="s1"></div>
+        <div class="slider adv" data-id="mc-delay"   data-label="Delay cuts"         data-min="-1"   data-max="1"   data-step="0.02" data-val="0"    data-fmt="s2" data-tip="Shift every camera cut later (+) or earlier (−) relative to when the new speaker starts."></div>
+      </div>
+
+      <div class="section">
+        <div class="section-header"><span class="section-title">Reactions, cutaways &amp; wide</span></div>
+        <div class="slider" data-id="mc-reactafter" data-label="Reaction shots after" data-min="0" data-max="30" data-step="1" data-val="8" data-fmt="s0off" data-tip="Once someone has been talking this long, a short reaction from someone else (&quot;yeah&quot;, a laugh) gets a quick shot of them, then back. Off = only full turns switch the camera."></div>
+        <div class="slider adv" data-id="mc-reactlen" data-label="Reaction shot length" data-min="0.8" data-max="4" data-step="0.1" data-val="1.5" data-fmt="s1"></div>
+        <div class="slider adv" data-id="mc-cross"   data-label="Crosstalk → wide after" data-min="0.3" data-max="5"   data-step="0.1" data-val="2" data-fmt="s1"></div>
+        <div class="slider" data-id="mc-maxshot" data-label="Max cut (force a cutaway after)" data-min="0" data-max="120" data-step="1" data-val="0" data-fmt="s0off" data-tip="A shot longer than this gets a cutaway: to the WIDE camera if set, else to another camera picked by its Frequency."></div>
+        <div class="slider adv" data-id="mc-widelen" data-label="Cutaway length" data-min="1"   data-max="10"  data-step="0.5" data-val="3"   data-fmt="s1"></div>
+        <div class="field-row adv">
+          <span class="field-label">Inactive angles</span>
+          <div class="seg" data-name="mc-inactive">
+            <div class="seg-btn active" data-val="disable">Disable</div>
+            <div class="seg-btn" data-val="delete">Delete</div>
+          </div>
+        </div>
+      </div>
+      <div class="tab-log-wrap"><div class="tab-log-title">Cameras log</div><div class="tab-log" data-scope="multicam"></div></div>
+    </section>
+
+    <!-- ═══════════ SILENCE (+ punch-in zoom) ═══════════ -->
+    <section class="tab-panel" id="tab-silence">
+      <div class="tab-top">
+        <div class="tab-intro">Removes dead air from every track at once, keeping everything in sync. Adjust the threshold until the preview looks right. <span class="tab-intro-action">Cut silences</span> runs just this on the open sequence and makes a cut copy — your original stays untouched.</div>
+        <label class="check" title="Each track of the cut copy becomes one nest (like Right-click → Nest per track) — easier to edit with hundreds of cuts."><input type="checkbox" id="sr-nest"> Nest each track afterwards</label>
+        <div class="field-row adv" title="When the open sequence is a nested one MultiCut built. Outer cuts slice the nests where they are: each cut is a normal edit you can undo or trim, but every slice costs Premiere RAM while playing. Inside the nests rebuilds from the flat source with the cuts made inside the nests (using this tab's current settings): playback stays light; the previous version is kept. On a flat timeline it cuts and then nests each track, so the cuts end up inside the nests.">
+          <span class="field-label">On nested timelines</span>
+          <select id="sr-where">
+            <option value="outer">Outer cuts (easy to undo/trim)</option>
+            <option value="inside">Inside the nests (light playback)</option>
+          </select>
+        </div>
+        <div class="tab-preset" data-scope="silence"></div>
+      </div>
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">Silence</span>
+          <button class="btn btn-ghost btn-xs" id="btn-auto-thresh" title="Estimate from the loudness of your audio (Analyze first)">Auto threshold</button>
+        </div>
+        <div class="slider" data-id="sr-thresh"  data-label="Silence threshold"      data-min="-72" data-max="-10" data-step="1"    data-val="-42"  data-fmt="db"></div>
+        <div class="slider" data-id="sr-min"     data-label="Min silence length"     data-min="0.1" data-max="5"   data-step="0.05" data-val="0.5"  data-fmt="s2" data-cls="blue"></div>
+        <div class="slider" data-id="sr-padafter"  data-label="Keep after speech"    data-min="0"   data-max="1"   data-step="0.01" data-val="0.2" data-fmt="s2" data-cls="green"></div>
+        <div class="slider adv" data-id="sr-padbefore" data-label="Keep before speech"   data-min="0"   data-max="1"   data-step="0.01" data-val="0.10" data-fmt="s2" data-cls="green"></div>
+        <div class="slider adv" data-id="sr-minkeep" data-label="Remove sounds shorter than" data-min="0" data-max="1" data-step="0.05" data-val="0" data-fmt="s2off" data-tip="Clicks and coughs between two silences get cut too."></div>
+        <div class="slider adv" data-id="sr-maxsil"  data-label="Ignore silences longer than" data-min="0" data-max="60" data-step="1" data-val="0" data-fmt="s0off" data-tip="Leave deliberate long pauses (e.g. B-roll sections) alone."></div>
+        <div class="field-row adv">
+          <span class="field-label">Action</span>
+          <div class="seg" data-name="sr-action">
+            <div class="seg-btn active" data-val="ripple" title="Remove and close the gaps">Ripple</div>
+            <div class="seg-btn" data-val="gap" title="Remove, leave gaps">Gaps</div>
+            <div class="seg-btn" data-val="disable" title="Cut but keep the pieces, disabled">Disable</div>
+            <div class="seg-btn" data-val="markers" title="Only drop markers on the original sequence">Markers</div>
+          </div>
+        </div>
+        <div class="field-row col adv">
+          <span class="field-label">Analyse these audio tracks</span>
+          <div class="chips" id="sr-tracks"></div>
+        </div>
+        <div class="field-row col adv">
+          <span class="field-label">Don't cut (e.g. music bed)</span>
+          <div class="chips" id="sr-protect"></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <label class="check"><input type="checkbox" id="zm-on"> Also add punch-in zooms on alternating cuts</label>
+        </div>
+        <div class="slider" data-id="zm-scale" data-label="Zoom amount"          data-min="102" data-max="150" data-step="1"   data-val="115" data-fmt="pct"></div>
+        <div class="slider adv" data-id="zm-every" data-label="Zoom every Nth cut"   data-min="1"   data-max="4"   data-step="1"   data-val="1"   data-fmt="nth"></div>
+        <div class="slider adv" data-id="zm-minlen" data-label="Skip pieces shorter than" data-min="0" data-max="5" data-step="0.1" data-val="1.0" data-fmt="s1"></div>
+        <div class="field-row col adv">
+          <span class="field-label">Zoom these video tracks</span>
+          <div class="chips" id="zm-tracks"></div>
+        </div>
+      </div>
+      <div class="tab-log-wrap"><div class="tab-log-title">Silence log</div><div class="tab-log" data-scope="silence"></div></div>
+    </section>
+
+    <!-- ═══════════ FILLERS ═══════════ -->
+    <section class="tab-panel" id="tab-fillers">
+      <div class="tab-top">
+        <div class="tab-intro">Transcribes the audio on your GPU and finds um, uh, &quot;you know&quot;, &quot;I mean&quot;, stutters and (optionally) curse words. Review the list and untick anything you want to keep. <span class="tab-intro-action">Cut fillers</span> runs just this on the open sequence and makes a cut copy — your original stays untouched.</div>
+        <label class="check" title="Each track of the cut copy becomes one nest (like Right-click → Nest per track) — easier to edit with hundreds of cuts."><input type="checkbox" id="fl-nest"> Nest each track afterwards</label>
+        <div class="field-row adv" title="When the open sequence is a nested one MultiCut built. Outer cuts slice the nests where they are: each cut is a normal edit you can undo or trim, but every slice costs Premiere RAM while playing. Inside the nests rebuilds from the flat source with the cuts made inside the nests (using this tab's current settings): playback stays light; the previous version is kept. On a flat timeline it cuts and then nests each track, so the cuts end up inside the nests.">
+          <span class="field-label">On nested timelines</span>
+          <select id="fl-where">
+            <option value="outer">Outer cuts (easy to undo/trim)</option>
+            <option value="inside">Inside the nests (light playback)</option>
+          </select>
+        </div>
+        <div class="tab-preset" data-scope="fillers"></div>
+      </div>
+      <div class="section">
+        <div class="section-header"><span class="section-title">What to cut</span></div>
+        <label class="check"><input type="checkbox" id="fl-sounds" checked> Filler sounds</label>
+        <div class="field-row adv"><textarea id="fl-words" rows="2">um, uh, uhm, umm, uhh, erm, er, ah, hmm, mm, mhm</textarea></div>
+        <label class="check" title="Kept when it's a real question or verb: &quot;do you know…&quot;, &quot;you know him&quot;"><input type="checkbox" id="fl-youknow" checked> "you know" — only when it's a filler</label>
+        <label class="check" title="Kept when literal: &quot;what I mean&quot;, &quot;I mean it&quot;"><input type="checkbox" id="fl-imean" checked> "I mean" — only when it's a filler</label>
+        <label class="check" title="Only cut when set off by pauses/commas: &quot;and then, like, he left&quot;"><input type="checkbox" id="fl-like"> "like" — only when clearly set off</label>
+        <label class="check"><input type="checkbox" id="fl-repeats" checked> Stutters &amp; repeated words ("I- I", "the the")</label>
+        <label class="check" title="Listens to each mic for coughs, throat clears and sneezes (a sound-recognition model on your GPU). Cut when nobody else is talking; when someone is, only the cougher's mic is muted for it, so nobody's words get chopped."><input type="checkbox" id="fl-coughs"> Coughs, throat clears &amp; sneezes</label>
+        <div class="field-row">
+          <span class="field-label">Curse words</span>
+          <select id="fl-curse">
+            <option value="off">Keep them</option>
+            <option value="filler">Cut only when it's a filler</option>
+            <option value="all">Cut all of them</option>
+            <option value="bleep">Bleep all of them</option>
+            <option value="mute">Mute all of them</option>
+          </select>
+        </div>
+        <p class="hint" id="fl-curse-hint"></p>
+        <div class="field-row col adv">
+          <span class="field-label">Extra phrases (comma separated)</span>
+          <input type="text" id="fl-custom" placeholder="e.g. sort of, kind of, basically">
+        </div>
+        <div class="slider adv" data-id="fl-pad" data-label="Padding" data-min="0" data-max="0.2" data-step="0.01" data-val="0.03" data-fmt="s2" data-cls="green"></div>
+        <label class="check adv"><input type="checkbox" id="fl-closegap" checked> Also remove the pause right after a filler</label>
+      </div>
+
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title">Review</span>
+          <span class="section-badge badge-amber" id="fl-count">—</span>
+        </div>
+        <p class="hint">Ticked = will be cut. Highlighted = uncertain. Click a word to jump the playhead there; <b>Cut</b> removes that one right now on the open sequence (Ctrl+Z undoes). The list follows your edits — things you've already cut show as "cut".</p>
+        <div class="field-row">
+          <button class="btn btn-primary btn-sm" id="btn-fl-cutnow" title="Cut every ticked filler now, in place, on the open sequence">Cut ticked now</button>
+          <button class="btn btn-ghost btn-sm" id="btn-fl-undo" disabled title="Undo the last cut batch">Undo last cut</button>
+          <button class="icon-btn" id="btn-fl-refresh" title="Re-locate fillers on the open sequence"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg></button>
+        </div>
+        <div class="field-row">
+          <button class="btn btn-ghost btn-sm" id="btn-fl-transcribe">Transcribe</button>
+          <select id="fl-kind" class="adv" style="flex:1" title="Type"><option value="">All types</option></select>
+          <select id="fl-filter" class="adv" style="flex:1" title="Status">
+            <option value="all">Any status</option><option value="review">Uncertain</option>
+            <option value="on">Will be cut</option><option value="off">Kept</option>
+          </select>
+        </div>
+        <div class="field-row adv">
+          <input type="text" id="fl-search" placeholder="Search words or context…">
+          <button class="btn btn-ghost btn-xs" id="btn-fl-all" title="Tick everything currently shown">Tick all</button>
+          <button class="btn btn-ghost btn-xs" id="btn-fl-none" title="Untick everything currently shown">Untick all</button>
+          <button class="btn btn-ghost btn-xs" id="btn-fl-reset" title="Back to the automatic choices">Reset</button>
+        </div>
+        <div class="fl-list" id="fl-list"><div class="empty">Transcribe (or Analyze with Fillers on) to see candidates.</div></div>
+      </div>
+      <div class="tab-log-wrap"><div class="tab-log-title">Fillers log</div><div class="tab-log" data-scope="fillers"></div></div>
+    </section>
+
+    <!-- ═══════════ CAPTIONS ═══════════ -->
+    <section class="tab-panel" id="tab-captions">
+      <div class="tab-top">
+        <div class="tab-intro">Transcribes the audio and adds a caption track you can style in Premiere. <span class="tab-intro-action">Make captions</span> runs just this on the open sequence and makes a cut copy — your original stays untouched.</div>
+        <div class="tab-preset" data-scope="captions"></div>
+      </div>
+      <div class="section">
+        <div class="section-header"><span class="section-title">Speakers</span></div>
+        <p class="hint">Each track you pick is transcribed on its own, so every line knows who said it. Names come from the Cameras tab’s mic names.</p>
+        <div class="field-row col">
+          <span class="field-label">Tracks in the subtitles</span>
+          <div class="chips" id="cp-tracks"></div>
+        </div>
+        <div class="field-row col" title="Each person's colour in coloured subtitles (YouTube .ytt, SAMI, SRT colours). Remembered by name, so they stay the same every episode.">
+          <div class="field-row" style="margin:0"><span class="field-label" style="flex:1">Speaker colours</span>
+            <button class="btn btn-ghost btn-xs" id="btn-auto-colors" title="Picks the colours that look most different for people who are on screen together (same camera) or talk over each other">Auto colours</button></div>
+          <div class="chips" id="cp-colors"></div>
+          <div class="color-editor" id="cp-color-editor" style="display:none"></div>
+        </div>
+        <div class="field-row" title="One caption track for everyone (speakers marked as chosen below), or a separate caption track -- and file -- per speaker.">
+          <span class="field-label">Caption tracks</span>
+          <select id="cp-layout">
+            <option value="merged">One track for everyone</option>
+            <option value="separate">One track per speaker</option>
+          </select>
+        </div>
+        <div class="field-row" title="When two people talk at the same time both lines share one subtitle. Dashes are the usual subtitle style; names label every change of speaker.">
+          <span class="field-label">Show speakers</span>
+          <select id="cp-style">
+            <option value="dash">Dashes when two talk at once</option>
+            <option value="names">Name labels (JACK: …)</option>
+            <option value="colors">A colour per speaker (players like VLC / YouTube)</option>
+            <option value="none">No markers</option>
+          </select>
+        </div>
+        <div class="field-row" title="Best uses Whisper large-v3 with careful decoding: noticeably more accurate, a few times slower. Transcripts are cached, so re-runs are instant.">
+          <span class="field-label">Quality</span>
+          <select id="cp-model">
+            <option value="large-v3">Best (large-v3)</option>
+            <option value="turbo">Fast (large-v3-turbo)</option>
+          </select>
+        </div>
+        <div class="field-row col" title="Names, places and terms Whisper should spell exactly like this (it listens for them). Changing this re-transcribes.">
+          <span class="field-label">Names &amp; words to spell right</span>
+          <input type="text" id="cp-vocab" placeholder="Host and guest names, show title, brands — comma separated">
+        </div>
+        <div class="field-row col adv" title="Fixes applied to every subtitle: one per line or comma separated, wrong=right. Whole words only, any case.">
+          <span class="field-label">Always replace (wrong=right)</span>
+          <textarea id="cp-replace" rows="2" placeholder="misheard=correct, e.g. pod cast=podcast"></textarea>
+        </div>
+        <div class="slider adv" data-id="cp-bleed" data-label="Ignore words this far below a mic’s speech" data-min="6" data-max="30" data-step="1" data-val="18" data-fmt="db" data-tip="A mic also hears the other people. Words much quieter than that mic’s own speech are someone else’s voice (bleed) and are dropped; the same word on two mics keeps only the louder."></div>
+        <div class="field-row col" title="Tick every format you want: one export writes them all side by side under the same name. SRT works everywhere. YouTube (.ytt) and SAMI (.smi) keep a colour per speaker: upload the .ytt to YouTube as a subtitle file; .smi plays in VLC, PotPlayer and most desktop players.">
+          <span class="field-label">Export as</span>
+          <div class="check-row">
+            <label class="check"><input type="checkbox" id="cp-fmt-srt" checked> SRT</label>
+            <label class="check"><input type="checkbox" id="cp-fmt-ytt"> YouTube (.ytt)</label>
+            <label class="check"><input type="checkbox" id="cp-fmt-smi"> SAMI (.smi)</label>
+          </div>
+        </div>
+        <label class="check" title="Make captions also writes the subtitle files (every format ticked above) into your project's folder."><input type="checkbox" id="cp-autosave" checked> Also save the subtitle files next to the project</label>
+        <label class="check adv" title="Writes '<name> QA.txt' next to the export: structure (would a player accept it) and readability (too short, too fast, one-word flashes, line breaks), uncertain speakers, removed words with reasons -- compared against the previous export of the same name."><input type="checkbox" id="cp-qa" checked> Write a quality report with each export</label>
+        <div class="field-row">
+          <button class="btn btn-ghost" id="btn-transcribe">Transcribe</button>
+          <button class="btn btn-ghost" id="btn-export-srt" title="Save the subtitles in every ticked format (same name, side by side), plus a speaker-labelled TXT, for the open sequence">Export subtitles…</button>
+        </div>
+        <div class="tr-status" id="tr-status">No subtitles yet.</div>
+      </div>
+
+      <div class="section">
+        <div class="section-header"><span class="section-title">Caption style</span></div>
+        <div class="slider" data-id="cp-chars" data-label="Max characters per line" data-min="10" data-max="60" data-step="1" data-val="42" data-fmt="int"></div>
+        <div class="slider adv" data-id="cp-dur"   data-label="Max caption duration"    data-min="1"  data-max="8"  data-step="0.5" data-val="6" data-fmt="s1"></div>
+        <div class="slider adv" data-id="cp-cps" data-label="Reading speed (max characters / second)" data-min="10" data-max="30" data-step="1" data-val="17" data-fmt="int" data-tip="A subtitle stays up long enough to read at this speed, as long as the next one doesn't start first. 17 is the usual standard."></div>
+        <div class="slider adv" data-id="cp-mindur" data-label="Shortest subtitle" data-min="0.5" data-max="2" data-step="0.1" data-val="0.8" data-fmt="s1"></div>
+        <div class="field-row">
+          <span class="field-label">Lines</span>
+          <div class="seg" data-name="cp-lines">
+            <div class="seg-btn" data-val="1">1</div>
+            <div class="seg-btn active" data-val="2">2</div>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="cp-upper"> UPPERCASE</label>
+        <label class="check adv"><input type="checkbox" id="cp-strip"> Remove punctuation</label>
+      </div>
+      <div class="tab-log-wrap"><div class="tab-log-title">Captions log</div><div class="tab-log" data-scope="captions"></div></div>
+    </section>
+
+    <!-- ═══════════ SETTINGS ═══════════ -->
+    <section class="tab-panel" id="tab-retake">
+      <div class="tab-top">
+        <div class="tab-intro">Redo a line in the speaker&rsquo;s own voice, learned from this episode. Pick the line, type what they should have said, listen to a few takes and use the best one. It goes onto the open sequence in place of the old line &mdash; nothing else moves, and Undo retake puts the original back.</div>
+      </div>
+      <div class="section">
+        <div class="section-header"><span class="section-title">1 &middot; The line</span><span class="section-badge" id="rt-line-badge">none</span></div>
+        <p class="hint" id="rt-line-hint">Put the playhead on the line in the timeline (or mark In and Out around it), then grab it.</p>
+        <div class="field-row">
+          <button class="btn btn-ghost" id="btn-rt-grab" title="The sentence under the playhead, said by whoever is talking there">Grab line at playhead</button>
+          <button class="btn btn-ghost" id="btn-rt-inout" title="Exactly the part between the In and Out marks of the sequence">Use In/Out</button>
+        </div>
+        <div class="rt-line" id="rt-line" style="display:none">
+          <div class="rt-line-head">
+            <button class="rt-play" id="btn-rt-orig" title="Play the original (this speaker's mic)">&#9654;</button>
+            <span class="rt-who" id="rt-who"></span><span class="rt-when" id="rt-when"></span>
+            <button class="btn btn-ghost btn-xs" id="btn-rt-seek" title="Move the playhead to the line">Go to</button>
+          </div>
+          <div class="rt-old" id="rt-old"></div>
+          <div class="rt-warn" id="rt-warn"></div>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-header"><span class="section-title">2 &middot; New words</span></div>
+        <textarea id="rt-text" rows="3" placeholder="What they should have said" spellcheck="true"></textarea>
+        <div class="field-row" title="The voice clone engines found on this PC">
+          <span class="field-label">Voice engine</span>
+          <select id="rt-engine"></select>
+        </div>
+        <div class="field-row">
+          <span class="field-label">Takes</span>
+          <div class="seg" data-name="rt-n">
+            <div class="seg-btn" data-val="1">1</div>
+            <div class="seg-btn active" data-val="3">3</div>
+            <div class="seg-btn" data-val="5">5</div>
+          </div>
+        </div>
+        <div class="slider adv" data-id="rt-variety" data-label="Variety between takes" data-min="0" data-max="1" data-step="0.05" data-val="0.4" data-fmt="frac" data-tip="Low: every take sounds about the same, steady. High: livelier, more different takes (and the odd stumble)."></div>
+        <p class="hint" id="rt-ref" style="margin:4px 0 0"></p>
+        <div class="field-row" style="margin-top:6px">
+          <button class="btn btn-primary btn-sm" id="btn-rt-gen" disabled>Generate takes</button>
+          <span class="hint" id="rt-gen-hint" style="margin:0"></span>
+        </div>
+        <div class="rt-takes" id="rt-takes"></div>
+      </div>
+      <div class="section">
+        <div class="section-header"><span class="section-title">3 &middot; Picture</span></div>
+        <div class="seg" data-name="rt-pic">
+          <div class="seg-btn active" data-val="auto" title="Lip sync when the speaker is on camera, nothing to do when they aren't">Auto</div>
+          <div class="seg-btn" data-val="lips" title="Re-sync the speaker's lips to the new words (LatentSync)">Lip sync</div>
+          <div class="seg-btn" data-val="react" title="Show someone else's camera while the new words play">Reaction shot</div>
+          <div class="seg-btn" data-val="none" title="Change only the audio">Audio only</div>
+        </div>
+        <p class="hint" id="rt-pic-hint" style="margin:6px 0 0"></p>
+        <label class="check" title="The other mics heard the old words faintly. Where nobody else talks, their old audio is swapped for their own room tone too."><input type="checkbox" id="rt-bleed" checked> Remove the old words from the other mics too</label>
+        <label class="check adv" title="Puts a marker over the retake with the old and new words."><input type="checkbox" id="rt-marker" checked> Mark retakes on the timeline</label>
+      </div>
+      <div class="section" id="rt-hist-wrap" style="display:none">
+        <div class="section-header"><span class="section-title">Retakes in this sequence</span></div>
+        <div id="rt-hist"></div>
+      </div>
+      <div class="tab-log-wrap"><div class="tab-log-title">Retake log</div><div class="tab-log" data-scope="retake"></div></div>
+    </section>
+
+    <section class="tab-panel" id="tab-settings">
+      <div class="section">
+        <div class="section-header"><span class="section-title">Cutting</span></div>
+        <p class="hint">How every tool makes its cut copy. Your original sequence is never touched.</p>
+        <div class="field-row adv">
+          <span class="field-label">Engine</span>
+          <select id="set-engine">
+            <option value="xml">Fast — builds the cut in seconds (recommended)</option>
+            <option value="flat">Safe — Premiere’s own editing (slow on long shows)</option>
+            <option value="razor">Classic razor — last resort</option>
+          </select>
+        </div>
+        <p class="hint adv" id="engine-hint"></p>
+        <div class="field-row adv" title="Premiere's XML only carries Motion, Opacity, Crop, Lumetri (without its LUT), Volume and high/low-pass. MultiCut puts every other effect back after the fast cut: video effects on one adjustment layer per original clip (the track is delivered as a nest), adjustment layers re-placed, audio effects as one track effect. Only what can't be moved that way — Warp Stabilizer, effects Premiere can't look up, different audio effects on clips of one track, keyframed audio effects — needs this choice.">
+          <span class="field-label">Effects the fast engine can’t put back</span>
+          <select id="set-unsafe">
+            <option value="safe">Switch to the safe engine (keeps everything, slower)</option>
+            <option value="fast">Stay fast (drops just those)</option>
+          </select>
+        </div>
+        <p class="hint adv">Almost every effect is carried over automatically. This only matters for Warp Stabilizer, effects Premiere can’t look up, and different audio effects on clips of the same track.</p>
+        <label class="check" title="A LUT inside a clip's Lumetri is lost by the fast engine. When a clip's Lumetri only holds a LUT, MultiCut moves that LUT onto the footage (Input LUT) before cutting: the look stays identical and every cut keeps it. Lumetri effects with other adjustments are never touched."><input type="checkbox" id="set-movelut" checked> Move clip LUTs to the footage so cuts keep them</label>
+        <div class="field-row adv">
+          <span class="field-label">Name of the cut copy</span>
+          <input type="text" id="set-suffix" value=" [MultiCut]">
+        </div>
+        <div class="field-row adv" title="Used by the Silence tab’s &quot;Markers&quot; action">
+          <span class="field-label">Marker colour</span>
+          <select id="set-marker-color">
+            <option value="0">Green</option><option value="1">Red</option><option value="2">Purple</option><option value="3">Orange</option>
+            <option value="4">Yellow</option><option value="5">White</option><option value="6">Blue</option><option value="7">Cyan</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section adv">
+        <div class="section-header"><span class="section-title">Nests</span></div>
+        <p class="hint">For &quot;Nest each track&quot; (Silence, Cameras or a workflow step).</p>
+        <input type="checkbox" id="set-nest" hidden>
+        <label class="check" title="Puts each camera's grade once on its nest slices instead of on every cut piece inside — keeps the project light so later edits and Ctrl+Z stay fast."><input type="checkbox" id="set-liftgrades" checked> Move each camera’s grade onto its nest (lighter project)</label>
+        <label class="check" title="Premiere's hidden &quot;Optimize rendering for: Memory&quot; setting: Premiere clears its frame cache as it plays, so a timeline full of nests doesn't eat all your RAM. Renders slightly slower; turn off for final export if you like."><input type="checkbox" id="set-lowmem"> Low-memory playback (stops RAM spikes on nested timelines)</label>
+      </div>
+
+      <div class="section">
+        <div class="section-header"><span class="section-title">Transcription</span></div>
+        <p class="hint">Model for Fillers (Captions picks its own quality). Runs on this PC — nothing is uploaded unless you pick MultiCut Cloud. The model downloads once the first time.</p>
+        <div class="field-row" title="Automatic runs on this PC. It uses faster-whisper if set up, then the NVIDIA engine if installed, then the CPU.">
+          <span class="field-label">Engine</span>
+          <select id="set-asr">
+            <option value="auto">Automatic</option>
+            <option value="local">This PC</option>
+            <option value="cloud">MultiCut Cloud</option>
+            <option value="python">faster-whisper (Python)</option>
+          </select>
+        </div>
+        <div class="field-row" id="row-gpu-engine">
+          <button class="btn btn-ghost btn-sm" id="btn-gpu-engine" style="display:none" title="One-time download of the NVIDIA build of the speech engine (CUDA 12). About 10x faster than the CPU.">Install GPU engine (650 MB)</button>
+        </div>
+        <div class="field-row">
+          <span class="field-label">Model</span>
+          <select id="tr-model">
+            <option value="large-v3">large-v3 (best)</option>
+            <option value="turbo">large-v3-turbo (fast)</option>
+            <option value="medium">medium</option>
+            <option value="small">small</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <span class="field-label">Language</span>
+          <select id="tr-lang">
+            <option value="auto">Auto-detect</option><option value="en">English</option><option value="es">Spanish</option>
+            <option value="fr">French</option><option value="de">German</option><option value="pt">Portuguese</option>
+            <option value="it">Italian</option><option value="nl">Dutch</option><option value="ja">Japanese</option>
+            <option value="ko">Korean</option><option value="zh">Chinese</option>
+          </select>
+        </div>
+        <div class="field-row adv">
+          <span class="field-label">Run on</span>
+          <select id="set-device"><option value="cuda">GPU (CUDA)</option><option value="cpu">CPU</option></select>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-header"><span class="section-title">Retake</span></div>
+        <div class="field-row col">
+          <span class="field-label">Voice engine</span>
+          <span class="hint" id="rt-engines" style="margin:0">not checked yet</span>
+          <div class="field-row adv"><input type="text" id="set-rt-python" placeholder="Qwen3-TTS python.exe (auto-detect)"><button class="btn btn-ghost btn-sm" id="btn-rt-detect">Detect</button></div>
+        </div>
+        <div class="field-row col">
+          <span class="field-label">Lip sync (LatentSync 1.6)</span>
+          <span class="hint" id="rt-lips-status" style="margin:0">not checked yet</span>
+          <div class="field-row adv"><input type="text" id="set-rt-latentsync" placeholder="LatentSync folder (auto-detect)"></div>
+        </div>
+        <div class="slider adv" data-id="rt-maxrate" data-label="Speed up a long take by at most" data-min="0" data-max="0.3" data-step="0.01" data-val="0.15" data-fmt="frac" data-tip="A take longer than the gap is sped up (pitch kept) up to this much. Longer still: shorten the words or widen the line."></div>
+      </div>
+
+      <div class="section">
+        <div class="section-header"><span class="section-title">Account</span></div>
+        <p class="hint" id="acct-status" style="margin:0 0 6px">Not signed in.</p>
+        <div id="acct-out">
+          <div class="field-row"><input type="text" id="acct-key" placeholder="License key" autocomplete="off" spellcheck="false"><button class="btn btn-ghost btn-sm" id="btn-signin">Sign in</button><button class="btn btn-sm" id="btn-buy">Buy</button></div>
+          <div class="field-row adv" id="acct-server" hidden style="display:none"><input type="url" id="acct-api" placeholder="Development server (HTTPS)" spellcheck="false" disabled></div>
+        </div>
+        <div id="acct-in" style="display:none">
+          <div class="field-row"><button class="btn btn-ghost btn-sm" id="btn-acct-refresh">Refresh</button><button class="btn btn-ghost btn-sm" id="btn-signout">Sign out</button></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-header"><span class="section-title">Connections</span></div>
+        <div class="field-row col">
+          <span class="field-label">This PC</span>
+          <div class="field-row"><span class="hint" id="syscheck" style="flex:1;margin:0">Not checked yet.</span><button class="btn btn-ghost btn-sm" id="btn-syscheck" title="Checks the GPU, memory and Python setup and says whether transcription runs well locally">Check this PC</button></div>
+        </div>
+        <div class="field-row col">
+          <span class="field-label">MultiCut Bridge</span>
+          <span class="hint" id="bridge-status" style="margin:0">checking…</span>
+        </div>
+        <div class="field-row col adv">
+          <span class="field-label">ffmpeg (reads your audio)</span>
+          <div class="field-row"><input type="text" id="set-ffmpeg" placeholder="auto-detect"><button class="btn btn-ghost btn-sm" id="btn-detect-ffmpeg">Detect</button></div>
+        </div>
+        <div class="field-row col adv">
+          <span class="field-label">Python with faster-whisper (optional)</span>
+          <div class="field-row"><input type="text" id="set-python" placeholder="auto-detect"><button class="btn btn-ghost btn-sm" id="btn-detect-python">Detect</button></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-header"><span class="section-title">Cache &amp; diagnostics</span></div>
+        <div class="field-row">
+          <span class="hint" id="cache-size" style="flex:1;margin:0">Audio cache: —</span>
+          <button class="btn btn-ghost btn-sm" id="btn-clear-cache" title="Decoded audio is kept so re-runs are instant; clearing frees disk space">Clear</button>
+        </div>
+        <div class="field-row">
+          <button class="btn btn-ghost" id="btn-cleanup" title="Fast cuts leave copies of your media in the MultiCut Imports bin; this removes the ones no sequence uses (also happens after every cut). Your own bins are never touched.">Remove unused copies</button>
+          <button class="btn btn-ghost" id="btn-selftest" title="Checks ffmpeg, the speech engine and the link to Premiere">Run self-test</button>
+          <button class="btn btn-ghost" id="btn-report" title="Sends what we need to reproduce a problem: the sequence's XML, the settings and log of the last run. Never your media.">Report a problem…</button>
+        </div>
+        <div id="report-form" style="display:none">
+          <p class="hint">Sends sequence structure, edit settings, and diagnostic activity to help us reproduce the problem. Enable the transcript to also send spoken text and full log messages. Preview shows the report before you send it.</p>
+          <textarea id="rp-desc" rows="3" placeholder="What went wrong? (e.g. cut removed a word at 12:30)" style="width:100%;box-sizing:border-box"></textarea>
+          <div class="field-row"><input type="text" id="rp-contact" placeholder="Email for a reply (optional)" spellcheck="false"></div>
+          <label class="check" title="25 ms loudness per track: needed for silence/camera problems; speech can't be recovered from it"><input type="checkbox" id="rp-env" checked> Include loudness (no audio)</label>
+          <label class="check" title="The words Whisper heard -- helps with filler and caption problems"><input type="checkbox" id="rp-transcript"> Include the transcript (what was said)</label>
+          <label class="check"><input type="checkbox" id="rp-hidenames"> Hide file names too</label>
+          <div class="field-row"><button class="btn btn-ghost btn-sm" id="btn-rp-preview">Preview</button><button class="btn btn-sm" id="btn-rp-send">Send report</button></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-header"><span class="section-title">Privacy</span></div>
+        <label class="check" title="Which settings runs use, whether a cut was undone right away, and how many suggested fillers were unticked. No file names, text, project content or account. Used to pick better defaults."><input type="checkbox" id="set-telemetry"> Share anonymous usage stats (helps pick better defaults)</label>
+      </div>
+
+      <div class="section">
+        <div class="section-header"><span class="section-title">Activity (all tabs)</span><button class="btn btn-ghost btn-xs" id="btn-clear-logs" title="Clear every log">Clear</button></div>
+        <div class="log-area" id="log"></div>
+      </div>
+    </section>
+
+    <!-- trial over / subscription lapsed (Analyze + preview keep working) -->
+    <section class="section" id="license-banner" style="display:none">
+      <p class="hint" id="license-banner-text" style="margin:0 0 6px"></p>
+      <div class="field-row"><button class="btn btn-sm" id="btn-banner-buy">Get a license</button></div>
+    </section>
+    <section class="section" id="update-banner" style="display:none">
+      <div class="field-row"><span class="hint" id="update-banner-text" style="flex:1;margin:0"></span><button class="btn btn-ghost btn-sm" id="btn-update">Download</button></div>
+    </section>
+
+    <!-- one-time question about anonymous stats -->
+    <section class="section" id="tele-ask" style="display:none">
+      <p class="hint" style="margin:0 0 6px">Help make the defaults better? MultiCut can send which settings your runs use and whether you undid a cut — never file names, text, media or your account.</p>
+      <div class="field-row"><button class="btn btn-sm" id="tele-yes">Share anonymous stats</button><button class="btn btn-ghost btn-sm" id="tele-no">No thanks</button></div>
+    </section>
+
+    <!-- ═══════════ PREVIEW (always visible) ═══════════ -->
+    <section class="section preview">
+      <div class="section-header">
+        <span class="section-title">Preview</span>
+        <span class="tip-chip" id="pv-label">not analysed</span>
+      </div>
+      <div class="timeline"><canvas id="pvCanvas" height="70"></canvas></div>
+      <div class="info-grid">
+        <div class="info-cell"><span class="info-cell-val" id="st-cuts">—</span><span class="info-cell-lbl">Cuts</span></div>
+        <div class="info-cell"><span class="info-cell-val" id="st-removed">—</span><span class="info-cell-lbl">Removed</span></div>
+        <div class="info-cell"><span class="info-cell-val" id="st-length">—</span><span class="info-cell-lbl">New length</span></div>
+        <div class="info-cell"><span class="info-cell-val" id="st-shots">—</span><span class="info-cell-lbl">Shots</span></div>
+      </div>
+      <div class="progress"><div class="progress-fill" id="progress"></div></div>
+      <div class="status-row">
+        <div class="status-dot idle" id="dot"></div>
+        <span class="status-text" id="status">Ready</span>
+        <span class="status-time" id="elapsed"></span>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="btn-row">
+    <button class="btn btn-ghost" id="btn-analyze" title="Read audio and preview the edit without changing anything">Analyze</button>
+    <button class="btn btn-ghost" id="btn-cancel" disabled>Cancel</button>
+    <button class="btn btn-primary" id="btn-run">Run</button>
+  </footer>
+</div>
+
+<script src="./js/detect.js"></script>
+<script src="./js/subs.js"></script>
+<script src="./js/subqa.js"></script>
+<script src="./js/retake.js"></script>
+<script src="./js/tlcheck.js"></script>
+<script src="./js/media.js"></script>
+<script src="./js/xmeml.js"></script>
+<script src="./js/host.js"></script>
+<script src="./js/bridge.js"></script>
+<script src="./js/asr.js"></script>
+<script src="./js/cloud.js"></script>
+<script src="./js/feedback.js"></script>
+<script src="./js/license.js"></script>
+<script src="./js/app.js"></script>
+</body>
+</html>
