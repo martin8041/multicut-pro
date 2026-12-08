@@ -562,7 +562,7 @@
           <button class="btn btn-ghost" id="btn-report" title="Sends what we need to reproduce a problem: the sequence's XML, the settings and log of the last run. Never your media.">Report a problem…</button>
         </div>
         <div id="report-form" style="display:none">
-          <p class="hint">Sends sequence structure, edit settings, and diagnostic activity to help us reproduce the problem. Enable the transcript to also send spoken text and full log messages. Preview shows the report before you send it.</p>
+          <p class="hint" id="rp-hint">Sends sequence structure, edit settings, and diagnostic activity to help us reproduce the problem. Enable the transcript to also send spoken text and full log messages. Preview shows the report before you send it.</p>
           <textarea id="rp-desc" rows="3" placeholder="What went wrong? (e.g. cut removed a word at 12:30)" style="width:100%;box-sizing:border-box"></textarea>
           <div class="field-row"><input type="text" id="rp-contact" placeholder="Email for a reply (optional)" spellcheck="false"></div>
           <label class="check" title="25 ms loudness per track: needed for silence/camera problems; speech can't be recovered from it"><input type="checkbox" id="rp-env" checked> Include loudness (no audio)</label>

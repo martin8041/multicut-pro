@@ -3790,8 +3790,49 @@
   function describeReport(b) {
     return 'Report: ' + kb(b.gz.length) + ' to send (' + Object.entries(b.parts).filter(e => e[1]).map(e => e[0].replace('_', ' ') + ' ' + kb(e[1])).join(', ') + ' before compression).';
   }
+  // No report server in this build (the public free one): reports go to a GitHub
+  // issue instead. The bundle is saved as a file to attach, and the issue form is
+  // pre-filled. GitHub issues are public, so file names are hidden by default.
+  const ISSUES_URL = 'https://github.com/martin8041/multicut-pro/issues/new';
+  const reportsToGitHub = () => { try { return !(window.MCCloud && MCCloud.api && MCCloud.api()); } catch (e) { return true; } };
+  function issueUrl(fields) {
+    const q = Object.entries(fields).filter(e => e[1]).map(e => encodeURIComponent(e[0]) + '=' + encodeURIComponent(e[1]));
+    return ISSUES_URL + '?' + q.join('&');
+  }
+  function githubReportForm() {
+    if (!reportsToGitHub()) return;
+    $('rp-hint').textContent = 'Opens a bug report on GitHub, filled in with your versions and the recent log. ' +
+      'It also saves a report file (sequence structure and settings, never media) for you to drag onto the issue. ' +
+      'GitHub issues are public: check the file before you attach it.';
+    $('rp-contact').parentNode.style.display = 'none';
+    $('rp-hidenames').checked = true;
+    $('btn-rp-send').textContent = 'Open GitHub issue';
+  }
+  async function reportOnGitHub(o) {
+    status('Building the report…', 'running');
+    const b = await buildReport(o);
+    const dir = M.ensureDir(M.path.join(ASR.HOME, 'reports'));
+    const p = M.path.join(dir, 'multicut-report_' + new Date().toISOString().replace(/[:.]/g, '-') + '.json.gz');
+    M.fs.writeFileSync(p, b.gz);
+    try { nodeReq('child_process').spawn(M.os.platform() === 'win32' ? 'explorer' : 'open', M.os.platform() === 'win32' ? ['/select,', p] : ['-R', p], { detached: true }); } catch (e) {}
+    const r = b.report, gpu = (() => { try { return (ASR.nvidia() || {}).name || ''; } catch (e) { return ''; } })();
+    const recent = Array.from($('log').querySelectorAll('.log-line'), l => l.textContent).slice(-40).join('\n').slice(-3000);
+    const desc = o.description || (S.lastError ? 'Error: ' + (S.lastError.message || S.lastError) : '');
+    openUrl(issueUrl({
+      template: 'bug_report.yml',
+      title: desc.split('\n')[0].slice(0, 90),
+      panel: PANEL_VERSION, premiere: r.premiere || '',
+      system: [r.os, gpu].filter(Boolean).join(', '),
+      actual: desc, log: recent,
+      extra: 'Report file: drag ' + M.path.basename(p) + ' here from the folder MultiCut opened (sequence structure and settings, no media).'
+    }));
+    log('Opened a GitHub issue in your browser. Attach ' + p + ' to it, then click Submit.', 'log-green');
+    $('rp-desc').value = ''; $('report-form').style.display = 'none';
+    status('Ready', '');
+  }
   let reportPreview = null;
   $('btn-report').addEventListener('click', () => {
+    githubReportForm();
     const f = $('report-form');
     f.style.display = f.style.display === 'none' ? '' : 'none';
     reportPreview = null;
@@ -3811,6 +3852,7 @@
   $('btn-rp-send').addEventListener('click', () => guarded(async () => {
     const o = reportOpts();
     if (!o.description && !S.lastError) throw new Error('Say in a line what went wrong, so we know what to look for.');
+    if (reportsToGitHub()) return reportOnGitHub(o);
     status('Building the report…', 'running');
     const b = reportPreview && reportPreview.opts === JSON.stringify(o) ? reportPreview.payload : await buildReport(o);
     log(describeReport(b), 'log-blue');
