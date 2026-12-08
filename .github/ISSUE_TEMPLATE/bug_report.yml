@@ -1,0 +1,86 @@
+name: Bug report
+description: Something in MultiCut Pro doesn't work
+labels:
+- bug
+body:
+- type: markdown
+  attributes:
+    value: Thanks for reporting! A screenshot of the panel and your timeline helps a lot. Don't attach media you don't want to be public.
+- type: dropdown
+  id: area
+  attributes:
+    label: Which part?
+    options:
+    - Workflow
+    - Silence
+    - Cameras
+    - Fillers
+    - Captions
+    - Retake
+    - Install / speech engine
+    - Other
+  validations:
+    required: true
+- type: input
+  id: panel
+  attributes:
+    label: MultiCut Pro version
+    description: Shown in Settings, or in panel/CSXS/manifest.xml.
+    placeholder: 3.1.0
+  validations:
+    required: true
+- type: input
+  id: premiere
+  attributes:
+    label: Premiere Pro version
+    description: Help > About Premiere Pro.
+    placeholder: '26.0'
+  validations:
+    required: true
+- type: input
+  id: system
+  attributes:
+    label: Windows version and GPU
+    placeholder: Windows 11, RTX 4070
+  validations:
+    required: false
+- type: textarea
+  id: steps
+  attributes:
+    label: Steps to reproduce
+    description: What did you do, step by step?
+    placeholder: '1. ...
+
+      2. ...
+
+      3. ...'
+  validations:
+    required: true
+- type: textarea
+  id: expected
+  attributes:
+    label: What did you expect?
+  validations:
+    required: false
+- type: textarea
+  id: actual
+  attributes:
+    label: What happened instead?
+    description: Include any error message word for word.
+  validations:
+    required: true
+- type: textarea
+  id: log
+  attributes:
+    label: Panel log
+    description: Copy the messages from the log box on the tab you used.
+    render: text
+  validations:
+    required: false
+- type: textarea
+  id: extra
+  attributes:
+    label: Anything else?
+    description: Screenshots, files or links.
+  validations:
+    required: false

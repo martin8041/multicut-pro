@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest an idea for MultiCut Pro
+labels:
+- enhancement
+body:
+- type: dropdown
+  id: area
+  attributes:
+    label: Which part?
+    options:
+    - Workflow
+    - Silence
+    - Cameras
+    - Fillers
+    - Captions
+    - Retake
+    - Install / speech engine
+    - Other
+  validations:
+    required: false
+- type: textarea
+  id: problem
+  attributes:
+    label: What are you trying to do?
+    description: Describe the problem or the workflow, not just the solution.
+  validations:
+    required: true
+- type: textarea
+  id: idea
+  attributes:
+    label: Your idea
+    description: How would you like it to work?
+  validations:
+    required: true
+- type: textarea
+  id: alternatives
+  attributes:
+    label: Anything you tried instead?
+  validations:
+    required: false
