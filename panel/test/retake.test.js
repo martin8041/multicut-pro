@@ -131,5 +131,14 @@ const words = [].concat(
   check(f && f.root === 'Y:\\ls', 'findLatentSync: only a finished install counts');
 }
 
+// ── loading inside Premiere: a CEP page has BOTH window and Node's module ──
+{
+  const vm = require('vm'), fs = require('fs');
+  const ctx = { window: { document: {} }, module: { exports: {} } };
+  ctx.self = ctx.window;
+  vm.runInNewContext(fs.readFileSync(require.resolve('../js/retake.js'), 'utf8'), ctx);
+  check(ctx.window.RETAKE && typeof ctx.window.RETAKE.sourcePieces === 'function', 'loads as window.RETAKE in a CEP page (window + module both defined)');
+}
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);

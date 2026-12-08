@@ -366,14 +366,14 @@
     <!-- ═══════════ SETTINGS ═══════════ -->
     <section class="tab-panel" id="tab-retake">
       <div class="tab-top">
-        <div class="tab-intro">Redo a line in the speaker&rsquo;s own voice, learned from this episode. Pick the line, type what they should have said, listen to a few takes and use the best one. It goes onto the open sequence in place of the old line &mdash; nothing else moves, and Undo retake puts the original back.</div>
+        <div class="tab-intro">Redo a line in the speaker&rsquo;s own voice. Select the line on their track, type what they should have said, listen to a few takes and use the best one. The voice is learned from the same track around the line, so it matches the mic and the room. Nothing else moves, and Undo retake puts the original back.</div>
       </div>
       <div class="section">
         <div class="section-header"><span class="section-title">1 &middot; The line</span><span class="section-badge" id="rt-line-badge">none</span></div>
-        <p class="hint" id="rt-line-hint">Put the playhead on the line in the timeline (or mark In and Out around it), then grab it.</p>
+        <p class="hint" id="rt-line-hint">In the timeline, select the clip with the line on the speaker&rsquo;s track &mdash; or mark In and Out around just the line &mdash; then:</p>
         <div class="field-row">
-          <button class="btn btn-ghost" id="btn-rt-grab" title="The sentence under the playhead, said by whoever is talking there">Grab line at playhead</button>
-          <button class="btn btn-ghost" id="btn-rt-inout" title="Exactly the part between the In and Out marks of the sequence">Use In/Out</button>
+          <button class="btn btn-primary btn-sm" id="btn-rt-grab" title="Takes the In/Out (if marked) or the selected clip, on the selected clip's track (or the track picked here). Reads and transcribes only about 45 s each side of it on that one track.">Use selection</button>
+          <select id="rt-track" title="Which track holds the speaker's voice. 'From the selected clip' uses the track of the clip you selected."></select>
         </div>
         <div class="rt-line" id="rt-line" style="display:none">
           <div class="rt-line-head">
@@ -410,14 +410,8 @@
       </div>
       <div class="section">
         <div class="section-header"><span class="section-title">3 &middot; Picture</span></div>
-        <div class="seg" data-name="rt-pic">
-          <div class="seg-btn active" data-val="auto" title="Lip sync when the speaker is on camera, nothing to do when they aren't">Auto</div>
-          <div class="seg-btn" data-val="lips" title="Re-sync the speaker's lips to the new words (LatentSync)">Lip sync</div>
-          <div class="seg-btn" data-val="react" title="Show someone else's camera while the new words play">Reaction shot</div>
-          <div class="seg-btn" data-val="none" title="Change only the audio">Audio only</div>
-        </div>
-        <p class="hint" id="rt-pic-hint" style="margin:6px 0 0"></p>
-        <label class="check" title="The other mics heard the old words faintly. Where nobody else talks, their old audio is swapped for their own room tone too."><input type="checkbox" id="rt-bleed" checked> Remove the old words from the other mics too</label>
+        <label class="check" title="Re-syncs the mouth of the face on the video clip on top during the line (LatentSync, on your GPU). Slow: about 45 s of work per second of 4K video."><input type="checkbox" id="rt-lips"> Also re-sync the lips (slow)</label>
+        <p class="hint" id="rt-pic-hint" style="margin:2px 0 6px"></p>
         <label class="check adv" title="Puts a marker over the retake with the old and new words."><input type="checkbox" id="rt-marker" checked> Mark retakes on the timeline</label>
       </div>
       <div class="section" id="rt-hist-wrap" style="display:none">

@@ -13,7 +13,10 @@
 // Words are the subtitle words: { s, e, w, spk } in sequence seconds, spk =
 // audio track index as a string.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
+  // the window first: a CEP page with Node enabled also has `module`, and
+  // exporting there left window.RETAKE undefined inside Premiere
+  if (typeof window !== 'undefined' && window.document) window.RETAKE = factory();
+  else if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.RETAKE = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';

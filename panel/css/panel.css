@@ -275,6 +275,7 @@ select:focus, input:focus, textarea:focus { border-color: var(--accent); }
 
 /* ── Retake ── */
 #rt-text { width: 100%; resize: vertical; margin-bottom: 6px; }
+#rt-track { flex: 1; min-width: 0; }
 .rt-line { background: var(--bg2); border: 1px solid var(--border2); border-radius: var(--radius); padding: 6px 8px; margin-top: 6px; }
 .rt-line-head { display: flex; align-items: center; gap: 6px; }
 .rt-who { font-weight: 600; color: var(--text0); }

@@ -167,7 +167,7 @@
   function segVal(name) { const a = document.querySelector('.seg[data-name="' + name + '"] .seg-btn.active'); return a ? a.dataset.val : null; }
 
   const FIELD_IDS = ['fl-words', 'fl-sounds', 'fl-youknow', 'fl-imean', 'fl-like', 'fl-repeats', 'fl-curse', 'fl-custom', 'fl-closegap',
-    'tr-model', 'tr-lang', 'cp-upper', 'cp-strip', 'set-ffmpeg', 'set-python', 'set-device', 'set-asr', 'set-suffix', 'set-marker-color', 'set-engine', 'set-liftgrades', 'fl-where', 'set-unsafe', 'zm-on', 'sr-nest', 'mc-nest', 'fl-nest', 'sr-where', 'mc-where', 'set-movelut', 'set-lowmem', 'fl-kind', 'fl-filter', 'cp-style', 'cp-model', 'cp-vocab', 'cp-replace', 'cp-fmt-srt', 'cp-fmt-ytt', 'cp-fmt-smi', 'fl-coughs', 'cp-layout', 'cp-autosave', 'cp-qa', 'rt-bleed', 'rt-marker', 'set-rt-python', 'set-rt-latentsync'];
+    'tr-model', 'tr-lang', 'cp-upper', 'cp-strip', 'set-ffmpeg', 'set-python', 'set-device', 'set-asr', 'set-suffix', 'set-marker-color', 'set-engine', 'set-liftgrades', 'fl-where', 'set-unsafe', 'zm-on', 'sr-nest', 'mc-nest', 'fl-nest', 'sr-where', 'mc-where', 'set-movelut', 'set-lowmem', 'fl-kind', 'fl-filter', 'cp-style', 'cp-model', 'cp-vocab', 'cp-replace', 'cp-fmt-srt', 'cp-fmt-ytt', 'cp-fmt-smi', 'fl-coughs', 'cp-layout', 'cp-autosave', 'cp-qa', 'rt-lips', 'rt-marker', 'set-rt-python', 'set-rt-latentsync'];
   // What runs is decided by the open tab: a tool tab runs just that tool,
   // the Workflow tab runs its ticked steps (in order). No hidden switches.
   const TAB_ACTIONS = { workflow: 'Run workflow', silence: 'Cut silences', multicam: 'Switch cameras', fillers: 'Cut fillers', captions: 'Make captions', retake: 'Generate takes' };
@@ -2756,62 +2756,76 @@
     const safe = ((S.info && S.info.name) || 'sequence').replace(/[\\/:*?"<>|]/g, '_');
     return M.ensureDir(M.path.join(base, 'MultiCut Retakes', safe));
   }
-  // the analysed audio clips of a track (with stream/channel picks)
-  function rtClips(track) {
-    const A = [S.analysis, S.subAnalysis].find(a => a && S.info && a.seqId === S.info.id && a.vclips.some(v => v.track === track));
-    return A ? A.vclips : [];
+  // ── 1. the line: a selected clip or In/Out on one track ──
+  // Only this track and ~45 s around the line are read and transcribed: the
+  // voice is cloned from the same mic, the same moment, the same room.
+  function rtTrackList() {
+    const sel = $('rt-track'), keep = sel.value || (S.cfg.fields['rt-track'] != null ? String(S.cfg.fields['rt-track']) : '');
+    const auds = S.info ? S.info.audio.filter(t => t.clips.length) : [];
+    sel.innerHTML = '<option value="">From the selected clip</option>' + auds.map(t => '<option value="' + t.index + '">A' + (t.index + 1) + ' — ' + escH(speakerName(t.index)) + '</option>').join('');
+    sel.value = auds.some(t => String(t.index) === keep) ? keep : '';
   }
-
-  // ── 1. the line ──
-  async function rtGrab(useInOut) {
+  async function rtGrab() {
     const info = await refreshInfo(true);
     if (!info) throw new Error('Open a sequence in the timeline first.');
-    const io = await H.call('inOut', {});
-    const st = await ensureSubtitles();
-    const words = st.words, fps = io.fps || info.fps;
-    let line;
-    if (useInOut) {
-      if (!io.set) throw new Error('Mark an In and an Out around the line first (I and O in the timeline), or use Grab line at playhead.');
-      line = RT.spanInOut(words, io['in'], io.out, fps);
-      if (!line.spk) throw new Error('Nobody says anything between In and Out (on the tracks the Captions tab transcribes).');
-    } else {
-      const l = RT.lineAt(words, io.playhead);
-      if (!l) throw new Error('Nobody is talking at the playhead (' + tc(io.playhead) + '). Put it on the line, or mark In/Out.');
-      const sp = RT.spanFor(words, l, fps);
-      line = Object.assign(sp, { spk: l.spk, idx: words.map((w, i) => i).filter(i => i >= l.i0 && i <= l.i1 && String(words[i].spk) === l.spk) });
+    rtTrackList();
+    const sel = await H.call('retakeSelection', {});
+    const fps = sel.fps || info.fps;
+    const picked = $('rt-track').value === '' ? null : +$('rt-track').value;
+    const auds = sel.clips.filter(c => c.kind === 'a');
+    const track = picked != null ? picked : auds.length ? auds[0].track : null;
+    if (track == null) throw new Error('Select the clip with the line on the speaker’s track (or mark In/Out and pick the track below), then click Use selection.');
+    let a, b;
+    if (sel.set) { a = sel['in']; b = sel.out; }
+    else {
+      const mine = auds.filter(c => c.track === track);
+      if (!mine.length) throw new Error('Select the clip with the line on A' + (track + 1) + ', or mark In and Out around it.');
+      a = Math.min.apply(null, mine.map(c => c.start)); b = Math.max.apply(null, mine.map(c => c.end));
     }
-    const spk = String(line.spk), track = +spk;
-    const ws = line.idx.map(i => words[i]);
-    line.text = RT.joinWords(ws);
-    line.seqId = info.id; line.fps = fps;
-    line.ref = RT.reference(words, spk, line);
-    line.tone = RT.quietGaps(words, (line.start + line.end) / 2, { avoid: line });
-    line.others = RT.overlaps(words, spk, line.start, line.end);
-    line.pic = RT.picture(info, S.cfg.cams, spk, line);
-    const clips = rtClips(track);
-    line.pieces = RT.sourcePieces(clips, track, line.start, line.end);
-    if (!RT.covered(line.pieces, line.end - line.start)) throw new Error(speakerName(spk) + '’s track has a gap inside this line — pick a line where their clip runs the whole way.');
+    if (b - a < 0.3) throw new Error('That selection is too short to be a line.');
+    if (b - a > 30) throw new Error('That selection is ' + Math.round(b - a) + ' s long — Retake is for a line or two (up to 30 s). Mark In/Out around just the line.');
+    a = Math.round(a * fps) / fps; b = Math.round(b * fps) / fps;
+    ensureTools();
+    const clips = (await collectSources(info)).filter(v => v.track === track);
+    const pieces = RT.sourcePieces(clips, track, a, b);
+    if (!RT.covered(pieces, b - a)) throw new Error('A' + (track + 1) + ' has a gap inside the selection — pick a part where its clip runs the whole way.');
+    // the surroundings: up to 45 s each side, as far as this track has audio
+    const r0 = Math.max(0, a - 45), r1 = Math.min(info.end, b + 45);
+    status('Retake: listening around the line…', 'running');
+    const prep = await rtSend('prepare', { region: { pieces: RT.sourcePieces(clips, track, r0, r1), len: r1 - r0 }, span: [a - r0, b - r0],
+      lang: $('tr-lang').value === 'auto' ? '' : $('tr-lang').value }, (f, msg) => { progress(f); status('Retake: ' + msg + '…', 'running'); });
+    const sp = prep.speech ? [Math.max(0, prep.speech[0] - (a - r0)), Math.min(b - a, prep.speech[1] - (a - r0))] : [0.05, Math.max(0.1, b - a - 0.05)];
+    const refs = (prep.refs || []).map(r => ({ start: r0 + r.start, end: r0 + r.end, text: r.text }));
+    // a pause after the line a longer take may run into (up to 3 s, where the clip goes on)
+    let after = Math.max(0, Math.min(3, prep.after == null ? 0 : prep.after));
+    while (after > 0.05 && !RT.covered(RT.sourcePieces(clips, track, b, b + after), after)) after -= 0.25;
+    const line = { spk: String(track), start: a, end: b, fps, seqId: info.id, clips, pieces, speech: sp, text: prep.text || '',
+      refs, ref: refs.length ? { start: refs[0].start, end: refs[refs.length - 1].end, text: refs.map(r => r.text).join(' ') } : null,
+      tone: (prep.tone || []).map(g => ({ start: r0 + g.start, end: r0 + g.end })), quiet: !!prep.quiet, after: Math.max(0, after) };
+    line.pic = RT.picture(info, S.cfg.cams, line.spk, line);
     S.rt.line = line; S.rt.takes = []; S.rt.used = -1;
     $('rt-text').value = line.text;
     rtRenderLine(); rtRenderTakes(); rtPicHint();
-    log('Line: ' + speakerName(spk) + ' at ' + tc(line.start) + ' — "' + line.text + '"' + (line.ref ? '' : ' (not enough clean speech to learn the voice)'), 'log-blue',
-      'Retake source at ' + tc(line.start) + (line.ref ? '' : ' (no voice reference)'));
+    status(line.ref ? 'Type the new words, then Generate takes.' : 'Not enough of this voice nearby to clone it.', line.ref ? 'done' : 'error');
+    log('Line: A' + (track + 1) + ' (' + speakerName(track) + ') at ' + tc(a) + ' — "' + line.text + '"; voice learned from ' + refs.length + ' nearby phrase(s).', 'log-blue',
+      'Retake source at ' + tc(a) + (line.ref ? '' : ' (no voice reference)'));
   }
   function rtRenderLine() {
     const L = S.rt.line;
     $('rt-line').style.display = L ? '' : 'none';
-    $('rt-line-badge').textContent = L ? speakerName(L.spk) : 'none';
+    $('rt-line-badge').textContent = L ? 'A' + (+L.spk + 1) : 'none';
     $('btn-rt-gen').disabled = !L || !L.ref;
     if (!L) return;
-    $('rt-who').textContent = speakerName(L.spk);
+    $('rt-who').textContent = 'A' + (+L.spk + 1) + ' · ' + speakerName(L.spk);
     $('rt-when').textContent = tc(L.start) + ' – ' + tc(L.end) + '  (' + (L.end - L.start).toFixed(1) + ' s)';
-    $('rt-old').textContent = '“' + (L.text || '…') + '”';
+    $('rt-old').textContent = '“' + (L.text || 'no words heard') + '”';
     const warn = [];
-    if (!L.ref) warn.push('Not enough clean speech of ' + speakerName(L.spk) + ' alone in this sequence to learn the voice (needs about 6 s with nobody else talking).');
-    if (L.others.length) warn.push(L.others.map(speakerName).join(', ') + ' talk' + (L.others.length > 1 ? '' : 's') + ' during this line: their own mic keeps them, but on ' + speakerName(L.spk) + '’s mic they’re replaced too.');
+    if (!L.ref) warn.push('Not enough of this voice in the 45 s around the line to learn it from (needs about 3 s of clear speech).');
+    if (L.quiet) warn.push('This line is much quieter than what A' + (+L.spk + 1) + ' usually hears — it may be someone else picked up by this mic. Select the line on the speaker’s own track.');
     if (!L.tone.length) warn.push('No quiet moment nearby to take room tone from: the gap around the new words will be silent.');
     $('rt-warn').textContent = warn.join(' ');
-    $('rt-ref').textContent = L.ref ? 'Voice learned from ' + tc(L.ref.start) + '–' + tc(L.ref.end) + ': “' + L.ref.text.slice(0, 90) + (L.ref.text.length > 90 ? '…' : '') + '”' : '';
+    $('rt-ref').textContent = L.ref ? 'Voice learned from ' + L.refs.length + ' nearby phrase' + (L.refs.length > 1 ? 's' : '') + ' (' +
+      L.refs.reduce((x, r) => x + r.end - r.start, 0).toFixed(1) + ' s): “' + L.ref.text.slice(0, 90) + (L.ref.text.length > 90 ? '…' : '') + '”' : '';
   }
   function rtRenderTakes() {
     const box = $('rt-takes'); box.innerHTML = '';
@@ -2848,13 +2862,17 @@
     const text = $('rt-text').value.trim();
     if (!text) throw new Error('Type the new words first.');
     if (S.info && S.info.id !== L.seqId) throw new Error('The open sequence changed: grab the line again.');
-    const track = +L.spk, clips = rtClips(track);
+    const track = +L.spk, clips = L.clips;
     const piece = (a, b) => ({ pieces: RT.sourcePieces(clips, track, a, b), len: b - a });
+    // the reference phrases back to back, a short pause between them
+    let at = 0;
+    const refPieces = [];
+    L.refs.forEach(r => { RT.sourcePieces(clips, track, r.start, r.end).forEach(p => refPieces.push(Object.assign(p, { at: at + p.at }))); at += r.end - r.start + 0.3; });
     const job = {
       text, lang: $('tr-lang').value === 'auto' ? '' : $('tr-lang').value,
       n: parseInt(segVal('rt-n'), 10) || 3, variety: sv('rt-variety'), maxRate: 1 + sv('rt-maxrate'),
-      ref: Object.assign(piece(L.ref.start, L.ref.end), { text: L.ref.text }),
-      orig: piece(L.start, L.end), speech: L.speech,
+      ref: { pieces: refPieces, len: at, text: L.ref.text },
+      orig: piece(L.start, L.end + L.after), spanLen: L.end - L.start, fps: L.fps, speech: L.speech,
       tone: L.tone.map(g => piece(g.start, g.end)).filter(x => RT.covered(x.pieces, x.len)),
       outDir: await rtDir()
     };
@@ -2874,8 +2892,7 @@
       btn.disabled = true;
       try {
         const out = M.path.join(M.ensureDir(M.path.join(M.CACHE_DIR, 'retake')), 'orig_' + Date.now() + '.wav');
-        const clips = rtClips(+L.spk);
-        await rtSend('original', { pieces: RT.sourcePieces(clips, +L.spk, L.start, L.end), len: L.end - L.start, out });
+        await rtSend('original', { pieces: L.pieces, len: L.end - L.start, out });
         L.origFile = out;
       } catch (e) { log('Original: ' + e.message, 'log-red'); return; }
       finally { btn.disabled = false; }
@@ -2887,31 +2904,19 @@
   // seconds of LatentSync per second of video (learned; ~43 on a 5090 with 4K footage)
   const lipsSecs = len => 20 + len * (S.cfg.perf && S.cfg.perf.lips || 45);
   function rtPicChoice() {
-    const L = S.rt.line, want = segVal('rt-pic') || 'auto', lips = S.rt.found && S.rt.found.lips;
-    if (!L || !L.pic) return { mode: 'none', why: '' };
-    const p = L.pic, who = speakerName(L.spk), cam = p.track != null ? 'V' + (p.track + 1) : '';
-    if (want === 'none') return { mode: 'none', why: 'Only the audio changes.' };
-    if (want === 'react') {
-      const rc = RT.reactionCam(S.info, S.cfg.cams, S.subtitles ? S.subtitles.words : [], L.spk, L);
-      return rc == null ? { mode: 'none', error: 'No listener camera with footage over the whole line (set up cameras on the Cameras tab).' }
-        : { mode: 'react', cam: rc, why: 'Shows V' + (rc + 1) + ' (' + (S.cfg.cams[rc].speakers.map(speakerName).join(', ')) + ') while the new words play.' };
-    }
-    const canLips = p.kind === 'speaker' || p.kind === 'wide';
-    if (want === 'lips' || (want === 'auto' && p.kind === 'speaker')) {
-      if (p.kind === 'none') return { mode: 'none', why: 'No video here.' };
-      if (p.kind === 'nested') return { mode: 'none', error: 'The camera here is a nested sequence: lip sync needs the camera clip itself.' };
-      if (!p.whole) return { mode: 'none', error: 'The camera on screen (' + cam + ') changes during the line: lip sync needs one clip over the whole line.' };
-      if (!lips) return { mode: 'none', error: 'Lip sync isn’t installed (Settings → Retake).', soft: want === 'auto' };
-      if (!canLips && want === 'auto') return { mode: 'none', why: who + ' isn’t on screen here — nothing to fix.' };
-      return { mode: 'lips', track: p.track, why: (p.kind === 'wide' ? 'Wide shot on ' + cam + ': LatentSync syncs the biggest face, check it’s ' + who + '. ' : who + ' is on camera (' + cam + '): ') + 'lips re-synced, ' + fmtLeft(lipsSecs(L.end - L.start)) + '.' };
-    }
-    if (p.kind === 'wide') return { mode: 'none', why: 'Wide shot on ' + cam + ': Auto leaves it (pick Lip sync to try, or Reaction shot).' };
-    if (p.kind === 'other') return { mode: 'none', why: who + ' isn’t on screen here (' + cam + ') — nothing to fix.' };
-    return { mode: 'none', why: p.kind === 'none' ? 'No video here.' : '' };
+    const L = S.rt.line, lips = S.rt.found && S.rt.found.lips;
+    if (!L || !$('rt-lips').checked) return { mode: 'none', why: '' };
+    const p = L.pic || { kind: 'none' }, cam = p.track != null ? 'V' + (p.track + 1) : '';
+    if (p.kind === 'none') return { mode: 'none', error: 'No video over this line — only the audio changes.', soft: true };
+    if (p.kind === 'nested') return { mode: 'none', error: 'The camera here is a nested sequence: lip sync needs the camera clip itself.' };
+    if (!p.whole) return { mode: 'none', error: 'The clip on screen (' + cam + ') changes during the line: lip sync needs one clip over the whole line.' };
+    if (!lips) return { mode: 'none', error: 'Lip sync isn’t installed (Settings → Retake).' };
+    return { mode: 'lips', track: p.track, why: 'Re-syncs the face on ' + cam + ' (the clip on top), ' + fmtLeft(lipsSecs(L.end - L.start)) + '.' +
+      (p.kind === 'other' ? ' Careful: the Cameras tab says someone else is on ' + cam + '.' : p.kind === 'wide' ? ' Wide shot: it syncs the biggest face.' : '') };
   }
   function rtPicHint() {
     const c = rtPicChoice();
-    $('rt-pic-hint').textContent = S.rt.line ? (c.error || c.why || '') : 'Pick a line to see what happens to the picture.';
+    $('rt-pic-hint').textContent = !$('rt-lips').checked ? 'Only the audio changes.' : S.rt.line ? (c.error || c.why || '') : 'Pick a line first.';
     $('rt-pic-hint').style.color = c.error && !c.soft ? 'var(--yellow)' : '';
   }
 
@@ -2926,32 +2931,16 @@
     const pic = rtPicChoice();
     if (pic.error && !pic.soft) throw new Error(pic.error);
     if (pic.error) log(pic.error + ' Audio only this time.', 'log-amber');
-    const dir = await rtDir(), name = speakerName(L.spk), items = [{ kind: 'a', track: +L.spk, path: t.file, name: 'Retake ' + name + ' ' + tc(L.start) }];
-    // the other mics: their own room tone where nobody else talks
-    if ($('rt-bleed').checked && S.subtitles) {
-      const words = S.subtitles.words;
-      for (const a of subtitleTracks()) {
-        if (String(a) === String(L.spk)) continue;
-        if (words.some(w => String(w.spk) === String(a) && w.e > L.start && w.s < L.end)) { log('Retake: ' + speakerName(a) + ' talks during the line — their mic is left as it is.', 'log-blue'); continue; }
-        const clips = rtClips(a), pieces = RT.sourcePieces(clips, a, L.start, L.end);
-        if (!RT.covered(pieces, L.end - L.start)) continue;
-        const tone = RT.quietGaps(words, (L.start + L.end) / 2, { avoid: L }).map(g => ({ pieces: RT.sourcePieces(clips, a, g.start, g.end), len: g.end - g.start })).filter(x => RT.covered(x.pieces, x.len));
-        status('Retake: room tone for ' + speakerName(a) + '…', 'running');
-        const out = t.file.replace(/\.wav$/i, '_a' + (a + 1) + '_tone.wav');
-        await rtSend('bed', { orig: { pieces, len: L.end - L.start }, tone, out });
-        items.push({ kind: 'a', track: a, path: out, name: 'Retake room tone ' + speakerName(a) });
-      }
-    }
+    const name = speakerName(L.spk), end = L.start + (t.spanLen || (L.end - L.start)), items = [{ kind: 'a', track: +L.spk, path: t.file, name: 'Retake ' + name + ' ' + tc(L.start) }];
     // the picture
-    let cams = null;
     if (pic.mode === 'lips') {
       const L2 = S.rt.found.lips, vt = S.info.video.find(v => v.index === pic.track);
-      const vp = RT.videoPieces(vt, L.start, L.end);
-      if (!RT.covered(vp, L.end - L.start)) throw new Error('The camera clip doesn’t cover the whole line.');
+      const vp = RT.videoPieces(vt, L.start, end);
+      if (!RT.covered(vp, end - L.start)) throw new Error('The camera clip doesn’t cover the whole line.');
       // free the voice model's memory for LatentSync
       if (S.rt.worker && S.rt.worker.alive) { try { await rtSend('unload', {}); } catch (e) {} }
       const mp4 = t.file.replace(/\.wav$/i, '_lips.mp4'), jobFile = mp4.replace(/\.mp4$/, '.json');
-      M.writeText(jobFile, JSON.stringify({ root: L2.root, ffmpeg: ensureTools().ffmpeg, video: vp, len: L.end - L.start, fps: L.fps,
+      M.writeText(jobFile, JSON.stringify({ root: L2.root, ffmpeg: ensureTools().ffmpeg, video: vp, len: end - L.start, fps: L.fps,
         audio: t.file, out: mp4, steps: 20, guidance: 1.5 }));
       status('Retake: lip sync — loading…', 'running');
       const t0 = Date.now();
@@ -2965,15 +2954,13 @@
       }).catch(e => { throw new Error('Lip sync failed: ' + (err || e.message)); });
       if (!M.exists(mp4)) throw new Error('Lip sync failed: ' + (err || 'no video written'));
       const took = (Date.now() - t0) / 1000;
-      learnRate('lips', null, Math.max(1, took - 20) / Math.max(0.5, L.end - L.start));
+      learnRate('lips', null, Math.max(1, took - 20) / Math.max(0.5, end - L.start));
       log('Retake: lips synced in ' + Math.round(took) + ' s.', 'log-green');
       items.push({ kind: 'v', track: pic.track, path: mp4, name: 'Retake lips ' + name + ' ' + tc(L.start) });
-    } else if (pic.mode === 'react') {
-      cams = { on: [pic.cam], off: L.pic.track != null && L.pic.track !== pic.cam ? [L.pic.track] : [] };
     }
     status('Retake: placing on the timeline…', 'running');
     const undo = await H.call('undoIndex', {});
-    const r = await H.call('retakePlace', { seqId: L.seqId, fps: L.fps, start: L.start, end: L.end, items, cams,
+    const r = await H.call('retakePlace', { seqId: L.seqId, fps: L.fps, start: L.start, end, items, cams: null,
       marker: $('rt-marker').checked ? { name: 'Retake: ' + t.text.slice(0, 60), comment: 'Was: ' + L.text + '\nNow: ' + t.text } : null });
     const after = await H.call('undoIndex', {});
     if (!r.items || !r.items[0] || !r.items[0].ok)
@@ -2981,7 +2968,7 @@
     S.rt.used = k;
     // the transcript now says the new words (timed across the take)
     if (S.subtitles) {
-      const keep = S.subtitles.words.filter(w => !(String(w.spk) === String(L.spk) && w.e > L.start && w.s < L.end));
+      const keep = S.subtitles.words.filter(w => !(String(w.spk) === String(L.spk) && w.e > L.start && w.s < end));
       const nw = t.text.split(/\s+/).filter(Boolean), a0 = L.start + t.at, step = t.len / Math.max(1, nw.length);
       // unsure: the new words are never used as a voice reference (the audio
       // analysis still points at the old media under them)
@@ -2995,12 +2982,12 @@
       if (S.subtitles && S.subtitles.seqId === S.info.id) S.subtitles.sig = subtitleSig();
       [S.analysis, S.subAnalysis].forEach(A => { if (A && A.seqId === S.info.id && A.layout) items.forEach(it => { if (it.kind === 'a') A.layout[it.track] = trackLayout(S.info, it.track); }); });
     } catch (e) {}
-    rtHistAdd({ seqId: L.seqId, start: L.start, end: L.end, spk: L.spk, old: L.text, text: t.text, undo, after, when: Date.now(), lips: pic.mode });
+    rtHistAdd({ seqId: L.seqId, start: L.start, end, spk: L.spk, old: L.text, text: t.text, undo, after, when: Date.now(), lips: pic.mode });
     rtRenderTakes();
     (r.notes || []).forEach(n => log('Retake: ' + n, 'log-amber'));
     if (r.failed && r.failed.length) log('Retake: not carried over to the new clip(s): ' + r.failed.join(', ') + ' — copy them with Paste Attributes.', 'log-amber');
     log('Retake used: ' + name + ' at ' + tc(L.start) + ' — "' + t.text + '" (' + r.placed + ' clip(s)' + (r.effects ? ', ' + r.effects + ' effect(s) carried over' : '') +
-        (pic.mode === 'lips' ? ', lips synced' : pic.mode === 'react' ? ', reaction shot' : '') + ').', 'log-green',
+        (pic.mode === 'lips' ? ', lips synced' : '') + (t.extended > 0.05 ? ', ran ' + t.extended.toFixed(1) + ' s into the pause after' : '') + ').', 'log-green',
       'Retake placed at ' + tc(L.start) + ' (' + r.placed + ' clips)');
     if (pic.mode === 'lips') log('Retake: Lumetri and Motion were copied to the lip-synced clip. A LUT set on the camera footage itself (Modify → Color → Input LUT) can’t be copied by a script: set it on the retake clip too if this camera uses one.', 'log-blue');
     status('Retake placed. Undo retake (below) puts the original back.', 'done');
@@ -3046,16 +3033,16 @@
     S.subtitles = null;     // words went back to the old ones
   }
 
-  $('btn-rt-grab').addEventListener('click', () => guarded(() => rtGrab(false)));
-  $('btn-rt-inout').addEventListener('click', () => guarded(() => rtGrab(true)));
+  $('btn-rt-grab').addEventListener('click', () => guarded(rtGrab));
+  $('rt-track').addEventListener('change', () => { S.cfg.fields['rt-track'] = $('rt-track').value === '' ? null : +$('rt-track').value; saveCfg(); });
+  $('rt-lips').addEventListener('change', rtPicHint);
   $('btn-rt-gen').addEventListener('click', () => guarded(rtGenerate));
   $('btn-rt-orig').addEventListener('click', e => rtOriginal(e.currentTarget));
   $('btn-rt-seek').addEventListener('click', () => { if (S.rt.line) H.call('seek', { t: S.rt.line.start }).catch(() => {}); });
   $('btn-rt-detect').addEventListener('click', () => { rtStopWorker(); rtDetect(true); log('Retake engines: ' + $('rt-engines').textContent + '. Lip sync: ' + $('rt-lips-status').textContent + '.', 'log-blue'); });
   $('rt-engine').addEventListener('change', () => { S.cfg.fields['rt-engine'] = $('rt-engine').value; saveCfg(); rtStopWorker(); });
   $('rt-text').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!$('btn-rt-gen').disabled) guarded(rtGenerate); } });
-  document.querySelectorAll('.seg[data-name="rt-pic"] .seg-btn').forEach(b => b.addEventListener('click', () => setTimeout(rtPicHint, 0)));
-  document.querySelector('.tab[data-tab=retake]').addEventListener('click', () => { rtDetect(); rtRenderHist(); });
+  document.querySelector('.tab[data-tab=retake]').addEventListener('click', () => { rtDetect(); rtRenderHist(); rtTrackList(); rtPicHint(); });
   document.querySelector('.tab[data-tab=settings]').addEventListener('click', () => rtDetect());
 
   // What can this PC run? GPU + CUDA for Whisper -> local is fast; no GPU ->

@@ -291,17 +291,21 @@ def job_takes(eng, ffmpeg, j):
     if len(ref) < 24000 * 2:
         raise ValueError('the voice reference is under 2 s of speech')
     orig = load_pieces(ffmpeg, j['orig']['pieces'], j['orig']['len'])
-    span = len(orig) / SR
+    total = len(orig) / SR
+    # orig may run past the selected line into the pause after it ("extra"):
+    # a longer take may use that pause instead of being squeezed
+    span = min(total, float(j.get('spanLen') or total))
+    fps = float(j.get('fps') or 0)
     s0, s1 = j['speech']
     lead = max(0.0, s0)
     tail_room = 0.08
     room = span - lead - tail_room             # from where the old words began to (nearly) the end
     room_all = span - 0.05 - tail_room          # starting right after the In point
+    room_ext = total - 0.05 - tail_room         # ...and on into the pause after the line
     target_rms = speech_rms(orig[int(s0 * SR):int(s1 * SR)]) or speech_rms(orig)
-    bed = tone_bed(ffmpeg, j.get('tone'), span)
+    bed = tone_bed(ffmpeg, j.get('tone'), total)
     if bed is None:
         bed = np.zeros_like(orig)
-    bed = edge_blend(bed, orig)
 
     n = max(1, min(6, int(j.get('n') or 3)))
     reply({'id': jid, 'progress': 0.1, 'status': 'Speaking %d take%s' % (n, 's' if n > 1 else '')})
@@ -324,13 +328,17 @@ def job_takes(eng, ffmpeg, j):
         if natural > room:
             if natural <= room_all:
                 at = max(0.05, span - tail_room - natural)           # start a little earlier, no stretch
-            elif natural / room_all <= max_rate:
-                rate, at = natural / room_all, 0.05
+            elif natural <= room_ext - (lead - 0.05):
+                pass                                                  # run on into the pause after the line
+            elif natural <= room_ext:
+                at = max(0.05, total - tail_room - natural)
+            elif natural / room_ext <= max_rate:
+                rate, at = natural / room_ext, 0.05
                 v = stretch(ffmpeg, v, rate)
             else:
                 rate, at = max_rate, 0.05
                 v = stretch(ffmpeg, v, rate)
-                over = len(v) / SR - room_all
+                over = len(v) / SR - room_ext
         g = target_rms / max(1e-6, speech_rms(v))
         v = v * min(g, 8.0)
         peak = float(np.max(np.abs(v))) if len(v) else 0
@@ -339,7 +347,15 @@ def job_takes(eng, ffmpeg, j):
         e = min(len(v), int(16e-3 * SR))
         if e:
             v[:e] *= fade(e, kind='in'); v[-e:] *= fade(e, kind='out')
-        out = bed.copy()
+        # the placed clip: the selected line, or as far into the pause after
+        # it as this take needs (whole frames, so it lands exactly)
+        used = span
+        if at + len(v) / SR + tail_room > span:
+            used = min(total, at + len(v) / SR + tail_room + 0.1)
+            if fps > 0:
+                used = min(total, np.ceil(used * fps - 1e-6) / fps)
+        n_used = int(round(used * SR))
+        out = edge_blend(bed[:n_used].copy(), orig[:n_used])   # start and end on the original audio
         a = int(round(at * SR))
         m = min(len(v), len(out) - a)
         out[a:a + m] += v[:m]
@@ -348,7 +364,7 @@ def job_takes(eng, ffmpeg, j):
         sf.write(base + '.voice.wav', v, SR, subtype='PCM_24')
         takes.append({'file': base + '.wav', 'voice': base + '.voice.wav', 'natural': round(natural, 3),
                       'rate': round(rate, 4), 'at': round(at, 3), 'fits': over <= 0.0, 'over': round(over, 3),
-                      'len': round(len(v) / SR, 3), '_v': v})
+                      'len': round(len(v) / SR, 3), 'spanLen': round(used, 6), 'extended': round(max(0.0, used - span), 3), '_v': v})
     reply({'id': jid, 'progress': 0.93, 'status': 'Comparing the takes with the real voice'})
     try:
         sc = similarity().scores(resample(ref, 24000, 16000), [resample(t['_v'], SR, 16000) for t in takes])
@@ -359,6 +375,127 @@ def job_takes(eng, ffmpeg, j):
         t['match'] = s
         del t['_v']
     return {'takes': takes, 'refLen': round(len(ref) / 24000, 2)}
+
+
+_whisper = None
+
+
+def whisper():
+    global _whisper
+    if _whisper is None:
+        from faster_whisper import WhisperModel
+        _whisper = WhisperModel('mobiuslabsgmbh/faster-whisper-large-v3-turbo', device='cuda', compute_type='float16')
+    return _whisper
+
+
+def job_prepare(ffmpeg, j):
+    """Everything Retake needs from the audio around the line, on ONE track:
+    the line's own words (to prefill the text), a clean stretch of the same
+    voice nearby with its exact words (voice reference), and quiet moments
+    (room tone). Only ~a minute of audio is read and transcribed.
+
+    j: region {pieces, len} (the track from a bit before to a bit after the
+    line), span [a, b] (the line, seconds into the region), lang.
+    -> { text, speech: [a, b] | null, ref: {start, end, text} | null,
+         tone: [{start, end}] }   (seconds into the region)"""
+    jid = j['id']
+    reply({'id': jid, 'progress': 0.05, 'status': 'Reading the audio around the line'})
+    x = load_pieces(ffmpeg, j['region']['pieces'], j['region']['len'], 16000)
+    a, b = j['span']
+    reply({'id': jid, 'progress': 0.25, 'status': 'Listening to the words around the line'})
+    segs, _ = whisper().transcribe(x, language=(j.get('lang') or None), word_timestamps=True, vad_filter=False,
+                                   initial_prompt=None, condition_on_previous_text=False)
+    words = [{'s': float(w.start), 'e': float(w.end), 'w': w.word.strip()} for s in segs for w in (s.words or []) if w.word.strip()]
+    # each word's level: its loudest frames (word edges include silence)
+    n20 = 320
+    fr = 20 * np.log10(np.sqrt(np.mean(x[:len(x) // n20 * n20].reshape(-1, n20) ** 2, axis=1)) + 1e-9)
+    for w in words:
+        seg = fr[int(w['s'] / 0.02):max(int(w['s'] / 0.02) + 1, int(w['e'] / 0.02))]
+        w['db'] = float(np.percentile(seg, 90)) if len(seg) else -120.0
+    top = float(np.percentile([w['db'] for w in words], 90)) if words else -120.0
+    inside = [w for w in words if a - 0.05 <= (w['s'] + w['e']) / 2 <= b + 0.05]
+    text = ' '.join(w['w'] for w in inside).strip()
+    speech = [inside[0]['s'], inside[-1]['e']] if inside else None
+    line_db = float(np.median([w['db'] for w in inside])) if inside else None
+    # the line sits far below what this mic usually hears loudest: it is
+    # probably someone else heard faintly (wrong track picked)
+    quiet = bool(line_db is not None and line_db < top - 12)
+
+    # voice reference: short phrases near the line that SOUND LIKE the line
+    # (speaker embeddings -- on a mic that hears everyone, loudness alone
+    # can't tell its owner from the others), nearest first, ~10 s in all.
+    # The line itself counts too: it's that voice, at that moment, on that mic.
+    reply({'id': jid, 'progress': 0.6, 'status': 'Finding the clearest bits of this voice'})
+    phrases, cur = [], []
+    for w in words:
+        if cur and (w['s'] - cur[-1]['e'] > 0.35 or cur[-1]['e'] - cur[0]['s'] > 4.0 or
+                    ((cur[-1]['e'] <= a) != (w['e'] <= a)) or ((cur[-1]['s'] >= b) != (w['s'] >= b))):
+            phrases.append(cur); cur = []
+        cur.append(w)
+    if cur: phrases.append(cur)
+    sim = similarity()
+    target = x[int((speech or (a, b))[0] * 16000):int((speech or (a, b))[1] * 16000)]
+    refs = []
+    if sim.ok and len(target) > 16000 * 0.5:
+        tv = sim.embed(target)
+        cands = []
+        for ph in phrases:
+            s0, e0 = ph[0]['s'], ph[-1]['e']
+            if e0 - s0 < 0.8 or np.median([w['db'] for w in ph]) < top - 25:
+                continue
+            isline = a - 0.05 <= (s0 + e0) / 2 <= b + 0.05
+            if not isline and not (e0 <= a - 0.2 or s0 >= b + 0.2):
+                continue
+            # voice match + how loud it is next to the line on this mic: on
+            # a mic that hears everyone the owner is also the loudest, and the
+            # two together pick the owner's own phrases (measured on a 5-mic
+            # podcast against the loudest-mic truth: 6/6, 5/6 and 4/6 of the
+            # top picks were the mic's owner)
+            lvl = float(np.median([w['db'] for w in ph]))
+            c = 9.0 if isline else float((sim.embed(x[int(s0 * 16000):int(e0 * 16000)]) * tv).sum()) + 0.03 * max(-20.0, min(5.0, lvl - (line_db if line_db is not None else lvl)))
+            cands.append({'start': max(0.0, s0 - 0.05), 'end': e0 + 0.1, 'text': ' '.join(w['w'] for w in ph),
+                          'score': c, 'dist': 0 if isline else min(abs(a - e0), abs(s0 - b))})
+        others = sorted((c for c in cands if c['score'] < 9.0), key=lambda c: -(c['score'] - c['dist'] / 300))
+        best = others[0]['score'] if others else 0
+        keep = [c for c in cands if c['score'] >= 9.0] + [c for c in others if c['score'] >= best - 0.1]
+        got = 0.0
+        for c in keep:
+            if got >= 10: break
+            if got + (c['end'] - c['start']) > 14: continue
+            refs.append(c); got += c['end'] - c['start']
+        refs.sort(key=lambda c: c['start'])
+    ref_len = sum(c['end'] - c['start'] for c in refs)
+    if ref_len < 3:
+        refs = []
+    # room tone: the quietest stretches with no words, not digital silence
+    hop = 0.05
+    n = int(hop * 16000)
+    db = 20 * np.log10(np.sqrt(np.mean(x[:len(x) // n * n].reshape(-1, n) ** 2, axis=1)) + 1e-9)
+    busy = np.zeros(len(db), bool)
+    for w in words:
+        busy[max(0, int((w['s'] - 0.15) / hop)):int((w['e'] + 0.15) / hop) + 1] = True
+    busy[max(0, int((a - 0.1) / hop)):int((b + 0.1) / hop) + 1] = True
+    busy |= db < -85                                   # holes between clips are not room tone
+    floor = np.percentile(db[~busy], 30) if (~busy).sum() > 10 else None
+    tone, got = [], 0.0
+    if floor is not None:
+        calm = (~busy) & (db < floor + 6)
+        i = 0
+        while i < len(calm) and got < 2.0:
+            if calm[i]:
+                k = i
+                while k < len(calm) and calm[k]: k += 1
+                if (k - i) * hop >= 0.3:
+                    ln = min((k - i) * hop, 1.5)
+                    tone.append({'start': round(i * hop, 3), 'end': round(i * hop + ln, 3)}); got += ln
+                i = k
+            else:
+                i += 1
+    # the pause after the line (until anyone's next word): room for a longer take
+    nxt = [w['s'] for w in words if w['s'] >= b - 0.02 and (w['s'] + w['e']) / 2 > b + 0.05]
+    after = max(0.0, min(3.0, (min(nxt) if nxt else len(x) / 16000) - b - 0.1))
+    return {'text': text, 'speech': speech, 'tone': tone, 'words': len(words), 'quiet': quiet, 'after': round(after, 3),
+            'refs': [{'start': round(c['start'], 3), 'end': round(c['end'], 3), 'text': c['text'], 'score': round(c['score'], 3)} for c in refs]}
 
 
 def job_bed(ffmpeg, j):
@@ -407,6 +544,8 @@ def main():
                     eng = ENGINES[args.engine]()
                     reply({'id': jid, 'progress': 0.02, 'status': 'Voice model ready in %.0f s' % (time.time() - t0)})
                 res = job_takes(eng, args.ffmpeg, j)
+            elif cmd == 'prepare':
+                res = job_prepare(args.ffmpeg, j)
             elif cmd == 'bed':
                 res = job_bed(args.ffmpeg, j)
             elif cmd == 'original':
@@ -414,6 +553,8 @@ def main():
             elif cmd == 'unload':
                 if eng is not None:
                     eng.unload(); eng = None
+                global _whisper
+                _whisper = None                # frees its GPU memory too (for lip sync)
                 res = {'loaded': False}
             else:
                 raise ValueError('unknown command %r' % cmd)

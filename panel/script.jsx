@@ -1530,6 +1530,24 @@ $.MCP = {
         return r;
     },
 
+    // In/Out + the selected clips (which track each is on)
+    // -> { in, out, set, playhead, fps, clips: [{ kind: 'a'|'v', track, start, end }] }
+    retakeSelection: function () {
+        var r = this.inOut(), seq = this.seq(), kinds = [['a', seq.audioTracks], ['v', seq.videoTracks]];
+        r.clips = [];
+        for (var k = 0; k < 2; k++) {
+            for (var t = 0; t < kinds[k][1].numTracks; t++) {
+                var cs = kinds[k][1][t].clips;
+                for (var i = 0; i < cs.numItems; i++) {
+                    var sel = false;
+                    try { sel = cs[i].isSelected(); } catch (e) {}
+                    if (sel) r.clips.push({ kind: kinds[k][0], track: t, start: this.sec(cs[i].start), end: this.sec(cs[i].end) });
+                }
+            }
+        }
+        return r;
+    },
+
     // Place retake files over a span, each on its own track, copying the
     // look/sound of the clip it covers (volume, panning, effects, Lumetri),
     // and optionally switch cameras for the span (reaction shot).
