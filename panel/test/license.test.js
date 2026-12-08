@@ -30,7 +30,8 @@ const actions = ['runPipeline', 'cutNow', 'undoLastCut', 'addCaptions', 'saveSub
   'rtGenerate', 'rtUse', 'rtUndo', 'removeBlock', 'putBack', 'cleanupCopies'];
 const app = fs.readFileSync(require.resolve('../js/app.js'), 'utf8').replace('  boot();',
   '  window.probe = { S, licenseNow, ' + actions.join(', ') + ' };');
-function panel({ cloud, license = L, debug = false, packaged = false } = {}) {
+const PAID = Object.assign({}, L, { FREE: false });   // the paid rules, for the checks below
+function panel({ cloud, license = PAID, debug = false, packaged = false } = {}) {
   const hostCalls = [];
   const element = () => ({ style: {}, dataset: {}, addEventListener() {} });
   const document = { getElementById: element, querySelector: element, querySelectorAll: () => [] };
@@ -58,6 +59,13 @@ function panel({ cloud, license = L, debug = false, packaged = false } = {}) {
   assert.equal(panel({ debug: true }).licenseNow().mode, 'dev');
   assert.equal(panel({ cloud: available(Date.now() - D) }).licenseNow().mode, 'trial');
   assert.equal(panel({ debug: true, packaged: true }).hook, undefined);
+  if (L.FREE) {
+    for (const p of [panel({ cloud: exp, license: L }), panel({ license: L, packaged: true })]) {
+      const lic = p.licenseNow();
+      assert.ok(lic.mode === 'free' && lic.allowed, 'free build: ' + lic.mode);
+    }
+    console.log('ok   free build: cutting is allowed with an expired trial and without any licence state');
+  }
   console.log('ok   paid entry points, including timeline repair, reject missing or expired state with zero host calls');
   console.log('ok   only a source developer copy with .debug allows a licence bypass');
   console.log(failed ? failed + ' failed' : 'all passed');

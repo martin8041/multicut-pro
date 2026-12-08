@@ -37,6 +37,14 @@ Transcription runs locally: about 10 seconds per 15 minutes of audio on an RTX G
 - Adobe Premiere Pro 2025 (25.0) or newer
 - An NVIDIA GPU makes transcription much faster but isn't required
 
+## Install
+
+1. Download **`MultiCutPro-x.y.z-Setup.exe`** from the [latest release](https://github.com/martin8041/multicut-pro/releases/latest).
+2. Close Premiere Pro and run it. It installs for your Windows user only, no admin needed. Windows SmartScreen may warn because the installer isn't code-signed: click **More info > Run anyway**.
+3. Open Premiere Pro and go to **Window > Extensions > MultiCut Pro**.
+
+Every feature is free, with no trial and no account. The release also has the signed `.zxp` if you prefer an extension manager such as ZXPInstaller.
+
 ## Install from source
 
 1. Allow unsigned panels (one time): in `regedit`, under `HKEY_CURRENT_USER\Software\Adobe\CSXS.12`, add a string value `PlayerDebugMode` = `1`.

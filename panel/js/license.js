@@ -13,6 +13,9 @@
 //   trial    not signed in, TRIAL_DAYS since first launch
 //   expired  trial over
 //
+// FREE (below) = the public open-source build: every feature unlocked, no trial,
+// no sign-in needed. The paid rules above apply only when FREE is false.
+//
 // Like every CEP panel this is plain JavaScript and can be patched out; the
 // point is to make paying the easy path, not to be uncrackable.
 (function (root, factory) {
@@ -20,6 +23,7 @@
   else module.exports = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
+  const FREE = true;           // open-source release: no licence needed (false = sell it again)
   const TRIAL_DAYS = 14;
   const RECHECK_DAYS = 7;
   const BUY_URL = '';         // the store's checkout link; set before release (build/build.js warns while empty)
@@ -51,5 +55,5 @@
       text: 'Your free trial has ended. Analyze and the preview still work; to cut, enter a license key in Settings → Account.' };
   }
 
-  return { evaluate, TRIAL_DAYS, RECHECK_DAYS, BUY_URL };
+  return { evaluate, FREE, TRIAL_DAYS, RECHECK_DAYS, BUY_URL };
 });

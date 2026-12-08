@@ -3228,7 +3228,7 @@
     const lic = licenseNow();
     $('acct-status').textContent = lic.text + (on && a && lic.allowed
       ? ' Cloud time left this month: ' + fmtHours(a.left_s) + ' of ' + fmtHours(a.quota_s) + '.' : '');
-    $('btn-buy').style.display = lic.mode === 'licensed' || lic.mode === 'dev' ? 'none' : '';
+    $('btn-buy').style.display = lic.mode === 'licensed' || lic.mode === 'dev' || lic.mode === 'free' ? 'none' : '';
     $('license-banner').style.display = lic.allowed ? 'none' : '';
     $('license-banner-text').textContent = lic.text;
   }
@@ -3237,6 +3237,7 @@
   function licenseNow() {
     try {
       if (devCopy()) return { mode: 'dev', allowed: true, text: 'Developer install — no license needed.' };
+      if (window.MCLicense && window.MCLicense.FREE) return { mode: 'free', allowed: true, text: 'MultiCut Pro is free and open source.' };
       const C = window.MCCloud, L = window.MCLicense;
       if (L && C && C.licenseState && C.noteTrialStart) {
         const st = C.licenseState();
